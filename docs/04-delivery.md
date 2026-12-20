@@ -1,0 +1,63 @@
+# 04 — Delivery plan
+
+Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task cards live in `devbook/tasks/`. Cards are written just-in-time by the project chat; this list is the roadmap.
+
+## M0 — Spikes (de-risk) — standalone bins in `spikes/`
+| ID | Task | Req | Exit |
+|---|---|---|---|
+| T-001 | SMTC spike: print current session (app id, title, artist, album, timeline), save cover to file, prev/next via keys | FR-10..13 | Works with Apple Music; app id + cover resolution recorded |
+| T-002 | Loopback + FFT spike: capture default output, print 32 log bands as ASCII bars | FR-40 | Works while Apple Music plays; CPU noted |
+| T-003 | APO spike: write `Include` file, toggle a +10 dB PK at 1 kHz every 3 s | FR-25 | Audible change ≤ 1 s, no admin needed after setup |
+| T-004 | AutoEQ + LRCLIB spike: fetch index, find "Moondrop" entries, download ParametricEQ; fetch lyrics for current track | FR-30, FR-50 | Index format + lyrics availability for Apple Music tracks recorded |
+
+**Gate:** project chat reviews spike reports → confirm/adjust ADRs before M1.
+
+## M1 — Skeleton + Now Playing
+| ID | Task |
+|---|---|
+| T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) |
+| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes |
+| T-012 | `crates/media` from spike, events to UI |
+| T-013 | Now Playing view: cover, meta, controls, progress |
+| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) |
+
+## M2 — EQ
+| ID | Task |
+|---|---|
+| T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests |
+| T-021 | First-run setup flow (APO detection, Include line, elevation once) |
+| T-022 | `crates/settings`: profile storage; commands |
+| T-023 | EQ view: filter table + response curve (read-only) |
+| T-024 | Curve editor: draggable handles, add/remove filter, auto preamp |
+| T-025 | Import/export APO text, Peace preset import |
+
+## M3 — AutoEQ
+| ID | Task |
+|---|---|
+| T-030 | `crates/autoeq`: index cache, search, fetch, parse |
+| T-031 | AutoEQ tab: search UI, preview curve, import to profile |
+
+## M4 — Visualizer
+| ID | Task |
+|---|---|
+| T-040 | `crates/audio-capture`: loopback thread, FFT, bands, smoothing, peaks, Channel |
+| T-041 | Spectrum view: canvas bars, Hz axis, dB axis, grid, hover tooltip |
+| T-042 | Visualizer settings (bands, range, decay, peaks) + perf pass (NFR-1/2) |
+
+## M5 — Lyrics & devices
+| ID | Task |
+|---|---|
+| T-050 | `crates/lyrics` + Lyrics tab (synced highlight, plain fallback, cache) |
+| T-051 | `crates/devices` + device→profile mapping + auto-apply |
+
+## M6 — Polish & release
+| ID | Task |
+|---|---|
+| T-060 | Mini player window |
+| T-061 | Tray, autostart, hotkeys |
+| T-062 | Installer (Tauri bundler, MSI/NSIS), README screenshots, v1.0.0 tag |
+
+## Git flow
+- `main` always builds. One branch per task: `task/T-xxx`. PR → Ân merges.
+- Tags per milestone: `v0.1.0` (M1) … `v1.0.0` (M6).
+- GitHub Issues optional: one issue per task card, title `T-xxx …`, linked in PR.

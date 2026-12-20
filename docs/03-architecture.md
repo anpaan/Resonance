@@ -1,0 +1,107 @@
+# 03 — Architecture
+
+## Overview
+
+```
+ Apple Music / any player          Windows audio (post-APO)        Equalizer APO
+        │ SMTC                              │ WASAPI loopback             ▲ reads
+        ▼                                   ▼                             │ config file
+ ┌─────────────┐   ┌───────────────┐  ┌──────────────────┐   ┌──────────────────┐
+ │ crates/media│   │crates/devices │  │crates/audio-     │   │   crates/eq      │
+ │ SMTC session│   │ default output│  │capture: loopback │   │ model, biquad    │
+ │ meta, cover,│   │ device watch  │  │→ FFT → log bands │   │ response, APO    │
+ │ controls    │   │               │  │                  │   │ writer/parser    │
+ └──────┬──────┘   └──────┬────────┘  └────────┬─────────┘   └────────▲─────────┘
+        │                 │                    │                      │
+        ▼                 ▼                    ▼                      │
+ ┌────────────────────────────────────────────────────────────────────┴───────┐
+ │ src-tauri (app core): state, commands, event bus, settings, theme extract  │
+ │  uses: crates/autoeq, crates/lyrics, crates/settings                       │
+ └──────────────┬─────────────────────────────────────────────┬──────────────┘
+                │ commands + events (JSON)                    │ ipc::Channel (Float32 bands, ~60 Hz)
+                ▼                                             ▼
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │ ui/ (Svelte + TS): tabs, mini player, EQ canvas, spectrum canvas, lyrics │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+## Repo layout
+```
+resonance/
+├── Cargo.toml                 # workspace
+├── crates/
+│   ├── media/                 # SMTC (windows crate), MediaSnapshot, controls
+│   ├── audio-capture/         # WASAPI loopback, FFT (rustfft), band mapping, smoothing
+│   ├── eq/                    # EqProfile, Filter, biquad magnitude, APO text read/write
+│   ├── autoeq/                # index fetch/cache, search (fuzzy), ParametricEQ.txt parse
+│   ├── lyrics/                # LRCLIB client, LRC parser, cache
+│   ├── devices/               # default render device + change notifications (IMMNotificationClient)
+│   └── settings/              # app settings + profiles persistence (JSON in %APPDATA%)
+├── src-tauri/                 # Tauri app: commands, state, tray, windows (main + mini)
+├── ui/                        # Svelte frontend
+├── spikes/                    # M0 throwaway experiments (not in workspace)
+├── docs/  devbook/  CLAUDE.md
+```
+
+## Key designs
+
+### Now playing (crates/media)
+- `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
+- Session choice: prefer `SourceAppUserModelId` containing `AppleMusic` (exact id to confirm in spike T-001), else current session.
+- Thumbnail: `IRandomAccessStreamReference` → bytes → cache by hash; send to UI as a `asset`/data URL.
+- Timeline: SMTC position is a snapshot (+ `LastUpdatedTime`); UI extrapolates position locally while playing.
+- `MediaSnapshot { app_id, title, artist, album, duration_ms, position_ms, position_ts, playing, cover_hash }`.
+
+### EQ (crates/eq) — see ADR-002
+- `Filter { enabled, kind: Pk|Lsc|Hsc|Lp|Hp, fc, gain_db, q }`, `EqProfile { id, name, preamp_db, auto_preamp, filters }`.
+- Response curve: RBJ cookbook biquads, magnitude evaluated at ~512 log-spaced points, 48 kHz reference. Same code drives UI curve and auto-preamp.
+- Output text (APO syntax): `Preamp: -6.3 dB` / `Filter 1: ON PK Fc 105 Hz Gain 3.0 dB Q 0.71`.
+- Writer targets `%APPDATA%\Resonance\apo\active.txt`; APO's `config.txt` has one line `Include: <that path>` (set once at first run, needs elevation once).
+- Atomic write: write `active.txt.tmp` → rename.
+- Bypass = write a file with only `Preamp: 0 dB`.
+
+### Visualizer (crates/audio-capture)
+- WASAPI shared-mode loopback on the default render device (follow device changes).
+- Mono downmix → ring buffer → every ~16 ms: Hann window, FFT size 4096 (≈11.7 Hz bins @48 kHz; lows interpolated), magnitude → dBFS.
+- Band mapping: N log-spaced bands 20 Hz–20 kHz; each band = max (or RMS) of its bins; low bands interpolate between bins.
+- Smoothing in Rust: attack ~0.6, decay rate in dB/s; peak hold with fall. UI only draws.
+- Sends `Vec<f32>` (bands, dBFS) + optional peaks via `tauri::ipc::Channel`.
+- Silence detection → drop to ~5 Hz updates to save CPU (NFR-1).
+
+### AutoEQ (crates/autoeq)
+- Source: AutoEq GitHub repo `results/`. Index: fetch `results/INDEX.md` (or GitHub tree API) → list of {name, source, path}. Confirm in spike T-004.
+- Fetch `<path>/<name> ParametricEQ.txt` raw → parse with crates/eq parser.
+- Cache index + downloaded files in `%APPDATA%\Resonance\autoeq\`.
+- Search: `nucleo` or `fuzzy-matcher`.
+
+### Lyrics (crates/lyrics)
+- `GET https://lrclib.net/api/get?artist_name=&track_name=&album_name=&duration=` → `syncedLyrics` / `plainLyrics`; fallback `/api/search`.
+- LRC parser → `Vec<(ms, line)>`. Cache by `artist|title|duration`.
+
+### Devices (crates/devices)
+- `IMMDeviceEnumerator::RegisterEndpointNotificationCallback`; on default render device change → event `device_changed { id, name }`.
+- Profile map `device_id → profile_id` in settings; core applies profile. Restart loopback capture on change.
+- APO-installed check: read registry/`DeviceSelector` state (approach to confirm) — otherwise warn heuristically.
+
+### Theme
+- Cover → downscale to 64×64 → k-means / median-cut palette (crate `color-thief` or own) → pick vibrant accent.
+- Contrast fix: adjust OKLCH lightness until ≥ 4.5:1 against background (FR-73).
+- UI: CSS variables `--accent`, `--accent-soft`, `--bg`, `--fg`, transitions 400 ms.
+
+## Frontend structure (ui/)
+- `routes/` → tabs: `NowPlaying`, `Visualizer`, `Eq`, `AutoEq`, `Lyrics`, `Settings`; `MiniPlayer` separate window.
+- `lib/stores/` (media, eq, settings, theme), `lib/canvas/` (spectrum renderer, eq curve editor), `lib/api.ts` (typed wrappers over `invoke`).
+- Canvas 2D first; WebGL only if 60 fps is not reached.
+
+## Commands / events (initial contract)
+| Kind | Name | Payload |
+|---|---|---|
+| cmd | `media_get` / `media_control` | → `MediaSnapshot` / `{action: prev|toggle|next}` |
+| evt | `media_changed` | `MediaSnapshot` |
+| cmd | `eq_list` `eq_save` `eq_apply` `eq_delete` `eq_bypass` | profiles |
+| cmd | `eq_response` | `EqProfile` → `[f, dB][]` (or compute in TS port) |
+| cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
+| cmd | `autoeq_search` `autoeq_import` | query / result id |
+| cmd | `lyrics_get` | track key → lyrics |
+| evt | `device_changed` | `{id, name, profile_id?}` |
+| cmd | `settings_get` `settings_set` | Settings |
