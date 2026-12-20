@@ -24,6 +24,13 @@ If blocked or a decision is needed: stop, write the question in the report under
 - Lint: `cargo clippy --workspace -- -D warnings`, `cargo fmt --all`, `pnpm lint`
 - Spikes live in `spikes/<name>/` (standalone cargo bins, not in the workspace).
 
+## Tooling (plugins available in Claude Code)
+- rust-analyzer LSP: use its diagnostics, types and go-to-definition before running full `cargo build`. Especially for `windows` crate feature flags and WinRT types.
+- GitHub MCP: may read issues/PRs. Never push, open PRs or merge unless Ân asks (same rule as step 8).
+- Code review: Ân runs `/code-review` on the PR before merging a `task/T-xxx` branch. Write commits so the PR is reviewable (one task per branch).
+- UI tasks (M1+): when a card says so, use the design / frontend-design / ui-design-review skills. Follow the theme-token rules in "Code conventions"; no UI component library.
+- Do not install other plugins or MCP servers on your own; note the need in the session report.
+
 ## Code conventions
 - Rust 2021, `thiserror` for library errors, `anyhow` only in binaries/spikes.
 - No `unwrap()` in library crates except tests.
