@@ -1,0 +1,21 @@
+[package]
+name = "smtc-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone spike: keep it out of any parent workspace.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+crossterm = "0.28"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
+windows = { version = "0.61", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Control",
+    "Storage_Streams",
+] }
+# windows 0.61 returns async ops as windows_future types but does not re-export them.
+windows-future = "0.2"
