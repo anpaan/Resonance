@@ -123,10 +123,10 @@ Start Peace again and check that your preset is back **before** turning the volu
 
 | Question | Answer |
 |---|---|
-| A: readable without the grant? | |
-| Grant needed, and did it work? | |
-| B: reload on active.txt change alone? Latency? | |
-| B: glitches, rename retries, log errors? | |
-| C: what made APO pick up the change? | |
-| D: profile sounds like Peace? | |
-| Peace interaction issues? | |
+| A: readable without the grant? | No. `apply boost` + re-save: no change. |
+| Grant needed, and did it work? | Yes, required. After the `icacls` grant + re-save, BOOST was audible. |
+| B: reload on active.txt change alone? Latency? | **No.** Alternating every 3 s for ~30 s, `config.txt` untouched: no audible change at all. |
+| B: glitches, rename retries, log errors? | Not reported. APO did not reload during the loop, so swaps under reload were not exercised. |
+| C: what made APO pick up the change? | Pause/Play in Apple Music: no. Disable + Enable the device in `mmsys.cpl`: yes. Re-saving `config.txt`: yes. |
+| D: profile sounds like Peace? | Yes, same as the Peace Moondrop Old Fashioned preset (`peace.txt` content works verbatim as an include). |
+| Peace interaction issues? | None reported. After restore, Peace is back, Moondrop preset active, sounding normal. |
