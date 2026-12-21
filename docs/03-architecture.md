@@ -56,7 +56,7 @@ resonance/
 - `Filter { enabled, kind: Pk|Lsc|Hsc|Lp|Hp, fc, gain_db, q }`, `EqProfile { id, name, preamp_db, auto_preamp, filters }`.
 - Response curve: RBJ cookbook biquads, magnitude evaluated at ~512 log-spaced points, 48 kHz reference. Same code drives UI curve and auto-preamp.
 - Output text (APO syntax): `Preamp: -6.3 dB` / `Filter 1: ON PK Fc 105 Hz Gain 3.0 dB Q 0.71`.
-- Writer targets `%APPDATA%\Resonance\apo\active.txt`; APO's `config.txt` has one line `Include: <that path>` (set once at first run, needs elevation once).
+- Writer targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one line `Include: Resonance\active.txt` (relative path, set at first run). No elevation unless a write is denied.
 - Atomic write: write `active.txt.tmp` → rename.
 - Bypass = write a file with only `Preamp: 0 dB`.
 
