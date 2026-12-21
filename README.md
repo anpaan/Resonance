@@ -5,7 +5,7 @@ A Windows desktop companion for listening to music: headphone EQ (driving Equali
 > "Resonance" is a working codename. Rename freely.
 
 ## Status
-Planning complete → Milestone **M0 (spikes)**. See `devbook/STATE.md`.
+**M0 (spikes)** done → now **M1 (skeleton + Now Playing)**. See `devbook/STATE.md`.
 
 ## Stack
 - Core: Rust (Cargo workspace)

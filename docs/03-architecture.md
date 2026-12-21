@@ -72,13 +72,14 @@ resonance/
 - Silence detection → drop to ~5 Hz updates to save CPU (NFR-1).
 
 ### AutoEQ (crates/autoeq)
-- Source: AutoEq GitHub repo `results/`. Index: fetch `results/INDEX.md` (or GitHub tree API) → list of {name, source, path}. Confirm in spike T-004.
-- Fetch `<path>/<name> ParametricEQ.txt` raw → parse with crates/eq parser.
+- Index: `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md` (~8,850 entries). Line: `- [Name](./path) by Source on Rig` ("on Rig" optional). Split at the first `](./` and the first `) by `; paths may contain literal parentheses. Show source and rig in results.
+- Fetch `<path>/<last path segment>%20ParametricEQ.txt`, reusing the already-encoded segment → parse with crates/eq parser (types seen: PK, LSC, HSC).
 - Cache index + downloaded files in `%APPDATA%\Resonance\autoeq\`.
 - Search: `nucleo` or `fuzzy-matcher`.
 
 ### Lyrics (crates/lyrics)
-- `GET https://lrclib.net/api/get?artist_name=&track_name=&album_name=&duration=` → `syncedLyrics` / `plainLyrics`; fallback `/api/search`.
+- LRCLIB lookup order: `/api/get` with album → `/api/get` without album → `/api/search`, taking the synced result closest in duration within ±2 s. Prefer `syncedLyrics`, else `plainLyrics`. One request at a time; honor `Retry-After` on 429.
+- User-Agent for LRCLIB and AutoEQ: `Resonance/<version> (https://github.com/anpaan/Resonance)`.
 - LRC parser → `Vec<(ms, line)>`. Cache by `artist|title|duration`.
 
 ### Devices (crates/devices)
@@ -92,6 +93,7 @@ resonance/
 - UI: CSS variables `--accent`, `--accent-soft`, `--bg`, `--fg`, transitions 400 ms.
 
 ## Frontend structure (ui/)
+- Plain Svelte 5 + Vite, no SvelteKit; tabs are components, not URL routes.
 - `routes/` → tabs: `NowPlaying`, `Visualizer`, `Eq`, `AutoEq`, `Lyrics`, `Settings`; `MiniPlayer` separate window.
 - `lib/stores/` (media, eq, settings, theme), `lib/canvas/` (spectrum renderer, eq curve editor), `lib/api.ts` (typed wrappers over `invoke`).
 - Canvas 2D first; WebGL only if 60 fps is not reached.
