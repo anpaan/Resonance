@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-21 by Claude Code (T-002 accepted, review decisions recorded)_
+_Last updated: 2026-12-21 by Claude Code (T-004 ready for review)_
 
 ## Milestone
 **M0 — Spikes.** Goal: prove SMTC, loopback+FFT, APO include, AutoEQ/LRCLIB before building the app.
@@ -11,13 +11,13 @@ _Last updated: 2026-12-21 by Claude Code (T-002 accepted, review decisions recor
 | T-001 | SMTC spike | done |
 | T-002 | Loopback + FFT spike | done |
 | T-003 | APO include spike | done |
-| T-004 | AutoEQ + LRCLIB spike | ready |
+| T-004 | AutoEQ + LRCLIB spike | review |
 | T-005 | APO config-subfolder include spike | done |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-004, then the M0 gate review.
+Review T-004, then the M0 gate review.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -27,7 +27,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Asymmetric FFT window is simulated only; verify in T-040.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
-- AutoEQ index format: assumed `results/INDEX.md` (T-004).
+- LRCLIB docs require a User-Agent with app name, version and link; app value not decided (T-004).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
 
 ## Environment notes
