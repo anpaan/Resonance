@@ -1,0 +1,9 @@
+/* Theme tokens arrive in T-011. */
+:root {
+  color-scheme: light dark;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
