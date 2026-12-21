@@ -13,7 +13,7 @@ _Last updated: 2026-12-21 by Claude Code (T-010)_
 | T-003 | APO include spike | done |
 | T-004 | AutoEQ + LRCLIB spike | done |
 | T-005 | APO config-subfolder include spike | done |
-| T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | review |
+| T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | done |
 | T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | todo |
 | T-012 | `crates/media` from spike, events to UI | todo |
 | T-013 | Now Playing view: cover, meta, controls, progress | todo |
@@ -22,7 +22,7 @@ _Last updated: 2026-12-21 by Claude Code (T-010)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-010 (PR #6, CI green): Ân adds the Task Manager RAM/CPU reading. Then T-011.
+T-011.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
