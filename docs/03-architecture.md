@@ -62,7 +62,10 @@ resonance/
 
 ### Visualizer (crates/audio-capture)
 - WASAPI shared-mode loopback on the default render device (follow device changes).
-- Mono downmix → ring buffer → every ~16 ms: Hann window, FFT size 4096 (≈11.7 Hz bins @48 kHz; lows interpolated), magnitude → dBFS.
+- Capture with `cpal` (input stream on the default output device). Rebuild the stream with a short backoff on `StreamInvalidated` / `DeviceNotAvailable`; ignore `Xrun`. No packet for 50 ms = silence.
+- Mono downmix → ring buffer → every ~16 ms: FFT size 4096 (≈11.7 Hz bins @48 kHz; lows interpolated), magnitude → dBFS (full-scale sine = 0).
+- Window: asymmetric, 3072-sample half-cosine rise then 1024-sample half-cosine fall (newest samples in the fall). Simulated total latency ~45 ms vs ~56 ms for Hann (NFR-2); verify on real audio in T-040.
+- Loopback is post-APO and ignores Windows volume and mute. Bars show the true post-EQ level: no preamp compensation, and they keep moving when muted.
 - Band mapping: N log-spaced bands 20 Hz–20 kHz; each band = max (or RMS) of its bins; low bands interpolate between bins.
 - Smoothing in Rust: attack ~0.6, decay rate in dB/s; peak hold with fall. UI only draws.
 - Sends `Vec<f32>` (bands, dBFS) + optional peaks via `tauri::ipc::Channel`.
