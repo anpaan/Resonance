@@ -22,7 +22,7 @@ _Last updated: 2026-12-21 by Claude Code (T-010)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-010: Ân checks CI on the PR and adds the Task Manager RAM/CPU reading. Then T-011.
+T-010 (PR #6, CI green): Ân adds the Task Manager RAM/CPU reading. Then T-011.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
