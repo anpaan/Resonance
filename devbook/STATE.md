@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-21 by Claude Code (T-005 results)_
+_Last updated: 2026-12-21 by Claude Code (T-005 accepted, ADR-002 accepted)_
 
 ## Milestone
 **M0 — Spikes.** Goal: prove SMTC, loopback+FFT, APO include, AutoEQ/LRCLIB before building the app.
@@ -12,21 +12,20 @@ _Last updated: 2026-12-21 by Claude Code (T-005 results)_
 | T-002 | Loopback + FFT spike | ready |
 | T-003 | APO include spike | done |
 | T-004 | AutoEQ + LRCLIB spike | ready |
-| T-005 | APO config-subfolder include spike | review |
+| T-005 | APO config-subfolder include spike | done |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-Ân reviews task/T-005 and revises ADR-002 in the project chat; T-002 / T-004 (any order).
+T-002, then T-004.
 
 ## Decisions in force
-ADR-001, ADR-003 accepted. ADR-002 proposed.
+ADR-001, ADR-002, ADR-003 accepted.
 
 ## Known issues / open questions
 - `windows` crate version for crates/media: decide in T-010 (align with Tauri's via `cargo tree -i windows`).
 - Whether loopback captures Apple Music audio: assumed yes (T-002).
 - AutoEQ index format: assumed `results/INDEX.md` (T-004).
-- **ADR-002 needs revision before T-021**: an include under `%APPDATA%` does not work (T-003); `<ConfigPath>\Resonance\active.txt` does, with no admin (T-005).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
 
 ## Environment notes

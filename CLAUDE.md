@@ -37,7 +37,7 @@ If blocked or a decision is needed: stop, write the question in the report under
 - Windows APIs via the `windows` crate; keep all `unsafe`/COM code inside the platform crates (`media`, `audio-capture`, `devices`).
 - Frontend: Svelte + TS strict. No UI component library; styles via CSS variables (theme tokens).
 - Backend → frontend streaming (spectrum) uses `tauri::ipc::Channel`, not events.
-- Never write to `C:\Program Files\EqualizerAPO\config\config.txt` from code except the one-time setup flow (see ADR-002).
+- Never write to `C:\Program Files\EqualizerAPO\config\config.txt` from code except the setup, repair and restore flows (see ADR-002).
 
 ## Where things are
 - Requirements IDs: `docs/02-requirements.md` (FR-xx, NFR-xx) — cite them in commits/reports.

@@ -1,18 +1,23 @@
 # ADR-002 — Equalizer APO is the audio engine; app writes an Included config
 
-- Status: Proposed (confirm after spike T-003)
+- Status: Accepted (2026-12-21, revised after spikes T-003 and T-005)
 
 ## Context
-System-wide EQ on Windows needs an APO. Writing our own is out of scope. Peace controls APO by writing `config.txt`, which lives under `C:\Program Files\EqualizerAPO\config\` (admin-only).
+System-wide EQ on Windows needs an APO. Writing our own is out of scope. Peace controls APO by writing `config.txt`, which lives under `C:\Program Files\EqualizerAPO\config\` (APO's installer grants BUILTIN\Users full access to this dir).
 
 ## Decision
-- At first run (one elevation), add a line to APO's `config.txt`: `Include: %APPDATA%\Resonance\apo\active.txt` (absolute path).
-  Back up the original `config.txt` first; offer "restore" in Settings.
-- The app only ever writes `active.txt` (user-writable), atomically (temp + rename).
+- Read APO's config dir from `HKLM\SOFTWARE\EqualizerAPO\ConfigPath` (64-bit view); never hard-code it.
+- The app writes only `<ConfigPath>\Resonance\active.txt`, atomically: temp file in the same folder, rename, short retry (APO blocks the rename while reading).
+- Setup backs up `config.txt`, then replaces its active content with `Include: Resonance\active.txt`. It must replace Peace's include, not append, or both EQs stack. Settings offers "restore".
+- No elevation by default. Ask for it only if a write is denied.
+- Resonance replaces Peace: one app controls APO at a time. If our Include line is missing, warn and offer "Repair"; never rewrite `config.txt` silently.
 - Bypass writes `Preamp: 0 dB` only.
-- Per-device profiles: the app swaps `active.txt` on device change (simple). Alternative: APO `Device:` sections in one file — keep as fallback.
+- Per-device profiles: swap `active.txt` on device change. Fallback: APO `Device:` sections.
 
 ## Consequences
-- + No admin after setup; Peace can be uninstalled; existing APO install reused.
-- − Depends on APO being installed per device (Configurator). App must detect and explain.
-- − If user also runs Peace, they will fight over config.txt → warn in setup.
+- + Changes are heard at once, without admin (T-005: 297 non-admin writes in 30 s, 0 failures, no dropouts).
+- + Peace's `peace.txt` content works verbatim as an include (T-003).
+- − `%APPDATA%` does not work: APO does not watch it and cannot read it by default (T-003).
+- − Depends on APO being installed per device. App must detect and explain.
+- − Bypass, or a missing `active.txt`, removes the preamp, so sound can get louder.
+- − Not yet tested with UAC on or a real standard user; T-021 must do this.
