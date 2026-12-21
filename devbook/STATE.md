@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2026-12-21 by Claude Code (T-004 ready for review)_
+_Last updated: 2026-12-21 by Claude Code (M0 closed)_
 
 ## Milestone
-**M0 — Spikes.** Goal: prove SMTC, loopback+FFT, APO include, AutoEQ/LRCLIB before building the app.
+**M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
 
 ## Task status
 | ID | Title | Status |
@@ -11,23 +11,27 @@ _Last updated: 2026-12-21 by Claude Code (T-004 ready for review)_
 | T-001 | SMTC spike | done |
 | T-002 | Loopback + FFT spike | done |
 | T-003 | APO include spike | done |
-| T-004 | AutoEQ + LRCLIB spike | review |
+| T-004 | AutoEQ + LRCLIB spike | done |
 | T-005 | APO config-subfolder include spike | done |
+| T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | todo |
+| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | todo |
+| T-012 | `crates/media` from spike, events to UI | todo |
+| T-013 | Now Playing view: cover, meta, controls, progress | todo |
+| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-Review T-004, then the M0 gate review.
+T-010, then T-011.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
 
 ## Known issues / open questions
-- `windows` crate version for crates/media: decide in T-010 (align with Tauri's via `cargo tree -i windows`; cpal 0.18.2 uses 0.62).
+- Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18); port the SMTC spike's 0.61 code in T-012.
 - Asymmetric FFT window is simulated only; verify in T-040.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
-- LRCLIB docs require a User-Agent with app name, version and link; app value not decided (T-004).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
 
 ## Environment notes
