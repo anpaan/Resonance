@@ -11,7 +11,7 @@ Owner: Ân. Planning/review happens in a Claude chat project; you (Claude Code) 
 5. Verify with the card's "Done when" checks (build, test, manual step).
 6. Write `devbook/sessions/YYYY-MM-DD-T-xxx.md` from `devbook/sessions/_TEMPLATE.md`.
 7. Update `devbook/STATE.md` (status table, "Next up", known issues). Keep it under ~80 lines.
-8. Commit with message `T-xxx: <summary>` on branch `task/T-xxx`, then use the `ship` skill to push it. Never push to or merge into `main`; Ân merges on GitHub.
+8. Commit with message `T-xxx: <summary>` on branch `task/T-xxx`, then use the `push-task` skill to push it. Never push to or merge into `main`; Ân merges on GitHub.
 9. Stop. Tell the user the session is done so they can `/clear`.
 
 If the task is bigger than one session: stop at a clean point, mark the card `partial`, write what's left in the report.
@@ -26,7 +26,7 @@ If blocked or a decision is needed: stop, write the question in the report under
 
 ## Tooling (plugins available in Claude Code)
 - rust-analyzer LSP: use its diagnostics, types and go-to-definition before running full `cargo build`. Especially for `windows` crate feature flags and WinRT types.
-- GitHub MCP: may read issues/PRs. Never merge. Push only through the `ship` skill.
+- GitHub MCP: may read issues/PRs. Never merge. Push only through the `push-task` skill.
 - Code review: the project chat reviews the pushed branch; `/code-review` is optional, for larger PRs (M1+).
 - UI tasks (M1+): when a card says so, use the design / frontend-design / ui-design-review skills. Follow the theme-token rules in "Code conventions"; no UI component library.
 - Do not install other plugins or MCP servers on your own; note the need in the session report.

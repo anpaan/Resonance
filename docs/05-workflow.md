@@ -16,7 +16,7 @@
         ▲                                     /start-task T-xxx → CLAUDE.md steps 1–9
         │                                              │
         │                                              ▼
-        │                                   [Claude Code] pushes task/T-xxx (ship skill)
+        │                                   [Claude Code] pushes task/T-xxx (push-task skill)
         │                                              │   then /clear
         │                                              ▼
         │                                   [Project chat] reviews the pushed branch

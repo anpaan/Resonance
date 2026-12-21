@@ -1,5 +1,5 @@
 ---
-name: ship
+name: push-task
 description: Push the current finished task or chore branch and give Ân the PR link. Use after the final commit of a task, and after review fixes are committed.
 ---
 1. Get the current branch. If it is `main`, stop.
