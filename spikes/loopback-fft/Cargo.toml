@@ -1,0 +1,14 @@
+[package]
+name = "loopback-fft-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone spike: keep it out of any parent workspace.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+cpal = "0.18"
+crossterm = "0.28"
+rustfft = "6"
