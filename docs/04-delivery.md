@@ -58,6 +58,6 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-062 | Installer (Tauri bundler, MSI/NSIS), README screenshots, v1.0.0 tag |
 
 ## Git flow
-- `main` always builds. One branch per task: `task/T-xxx`. PR → Ân merges.
+- `main` always builds. One branch per task: `task/T-xxx`. PR → project chat reviews → Ân uses Squash and merge.
 - Tags per milestone: `v0.1.0` (M1) … `v1.0.0` (M6).
 - GitHub Issues optional: one issue per task card, title `T-xxx …`, linked in PR.

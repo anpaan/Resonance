@@ -13,14 +13,21 @@
         ▲                                              │ (Ân commits card or pastes it)
         │                                              ▼
 [Ân] sync GitHub → project / paste report   [Claude Code] new session:
-        ▲                                     "Do T-xxx" → CLAUDE.md steps 1–9
+        ▲                                     /start-task T-xxx → CLAUDE.md steps 1–9
         │                                              │
-        └──────── session report + STATE.md ◄──────────┘   then /clear
+        │                                              ▼
+        │                                   [Claude Code] pushes task/T-xxx (push-task skill)
+        │                                              │   then /clear
+        │                                              ▼
+        │                                   [Project chat] reviews the pushed branch
+        │                                              │
+        │                                              ▼
+        └──────── session report + STATE.md ◄─ [Ân] Squash and merge
 ```
 
 Prompt to start a Claude Code session (copy):
 ```
-Do task T-xxx. Follow CLAUDE.md.
+/start-task T-xxx
 ```
 
 Prompt to start a review in the project chat (copy):
