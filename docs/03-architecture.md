@@ -117,7 +117,7 @@ resonance/
 | evt | `media_changed` | `MediaSnapshot \| null` |
 | cmd | `eq_status` `eq_setup` `eq_restore` | → `{state: not_installed\|no_include\|other_content\|ready}`, plus `has_backup` with `no_include` and `active_exists` with `ready`. All writes in APO's folder hold `eq_setup::WriteLock` |
 | cmd | `eq_profiles` `eq_create` `eq_save` `eq_delete` `eq_select` `eq_bypass` | none / `{name, from?}` / `{profile}` / `{id}` / `{id}` / `{on}` → `{profiles, selected, bypass, notice, apply_error}` |
-| cmd | `eq_response` | `EqProfile` → `[f, dB][]` (or compute in TS port) |
+| cmd | `eq_response` | `{profile}` → `{points: [{freq, gain_db}], preamp_db}` |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
 | cmd | `autoeq_search` `autoeq_import` | query / result id |
 | cmd | `lyrics_get` | track key → lyrics |

@@ -8,7 +8,10 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
-use ::eq::EqProfile;
+use ::eq::{
+    response::{curve, effective_preamp_db, CurvePoint, CURVE_POINTS},
+    EqProfile, OutOfRange,
+};
 use serde::Serialize;
 use settings::{EqStore, Error, Problem, NAME_MAX_CHARS};
 use tauri::{AppHandle, Manager};
@@ -35,6 +38,15 @@ pub struct EqProfiles {
     bypass: bool,
     notice: Option<String>,
     apply_error: Option<String>,
+}
+
+/// What the UI needs to draw a profile.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EqResponse {
+    /// Without the preamp.
+    points: Vec<CurvePoint>,
+    /// The preamp in effect, automatic or manual.
+    preamp_db: f64,
 }
 
 enum Action {
@@ -204,6 +216,21 @@ pub async fn eq_select(app: AppHandle, id: String) -> Result<EqProfiles, String>
 #[tauri::command]
 pub async fn eq_bypass(app: AppHandle, on: bool) -> Result<EqProfiles, String> {
     run(app, Action::Bypass(on)).await
+}
+
+/// Takes a whole profile, so that it also works for one that is not saved. Does not use the store.
+#[tauri::command(async)]
+pub fn eq_response(profile: EqProfile) -> Result<EqResponse, String> {
+    check(&profile).map_err(|error| format!("The curve cannot be shown: the {error}."))?;
+    Ok(EqResponse {
+        points: curve(&profile.filters, CURVE_POINTS),
+        preamp_db: effective_preamp_db(&profile),
+    })
+}
+
+fn check(profile: &EqProfile) -> Result<(), OutOfRange> {
+    ::eq::check_preamp(profile.preamp_db)?;
+    profile.filters.iter().try_for_each(|filter| filter.check())
 }
 
 fn notice(problem: &Problem) -> String {
@@ -485,6 +512,52 @@ mod tests {
             Err("Not saved: the gain is out of range.".into())
         );
         assert_eq!(f.active(), "old text");
+    }
+
+    #[test]
+    fn the_response_has_the_curve_and_the_preamp_in_effect() {
+        let manual = eq_response(loud(9.0)).unwrap();
+        assert_eq!(manual.points, curve(&loud(9.0).filters, CURVE_POINTS));
+        let highest = manual.points.iter().map(|p| p.gain_db).fold(0.0, f64::max);
+        // The preamp of -6 dB is not in the curve.
+        assert!((highest - 9.0).abs() < 0.01, "{highest}");
+        assert_eq!(manual.preamp_db, -6.0);
+
+        let auto = EqProfile {
+            auto_preamp: true,
+            ..loud(9.0)
+        };
+        assert_eq!(eq_response(auto).unwrap().preamp_db, -9.0);
+    }
+
+    #[test]
+    fn the_response_as_json() {
+        let json = serde_json::to_value(eq_response(loud(0.0)).unwrap()).unwrap();
+        assert_eq!(json["preamp_db"], json!(-6.0));
+        assert_eq!(json["points"][0], json!({ "freq": 20.0, "gain_db": 0.0 }));
+    }
+
+    #[test]
+    fn the_response_rejects_bad_values() {
+        let with = |change: fn(&mut EqProfile)| {
+            let mut profile = loud(6.0);
+            change(&mut profile);
+            eq_response(profile).unwrap_err()
+        };
+        assert_eq!(
+            with(|p| p.filters[0].gain_db = 31.0),
+            "The curve cannot be shown: the gain is out of range."
+        );
+        assert!(with(|p| p.filters[0].fc = 0.0).contains("frequency"));
+        assert!(with(|p| p.preamp_db = 13.0).contains("preamp"));
+        // Also in a filter that is off, and not only in the first one.
+        assert!(with(|p| {
+            let mut off = p.filters[0];
+            off.enabled = false;
+            off.q = 0.0;
+            p.filters.push(off);
+        })
+        .contains("Q"));
     }
 
     #[test]
