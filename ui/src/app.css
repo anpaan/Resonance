@@ -1,6 +1,14 @@
+/* Registered as a colour, so that it can change smoothly. */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #86cdbd;
+}
+
 /* Theme tokens. Components use these only, never raw colours. Dark is the default. */
 :root {
   color-scheme: dark;
+  transition: --accent 400ms ease;
 
   --bg: #131518;
   --surface: #181a1e;
@@ -11,8 +19,10 @@
   --fg-secondary: #c3c7cd;
   --fg-muted: #a3a8b0;
   --fg-dim: #8a9099; /* inactive lyrics */
-  --accent: #86cdbd; /* active tab, progress, bars and curves only */
-  --accent-soft: color-mix(in oklab, var(--accent) 5%, var(--bg));
+  /* Active tab, progress, bars and curves only. lib/theme.svelte.ts sets it on <html>. */
+  --accent: #86cdbd;
+  /* More than 10% takes text or accent below 4.5:1 in the light theme. */
+  --accent-soft: color-mix(in oklab, var(--accent) 10%, var(--bg));
 
   --radius: 10px;
   --radius-lg: 12px;
@@ -34,6 +44,12 @@
   --fg-muted: #565c66;
   --fg-dim: #5f6570;
   --accent: #1f6f61;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 *,

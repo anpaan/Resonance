@@ -42,7 +42,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | ID | Task |
 |---|---|
 | T-040 | `crates/audio-capture`: loopback thread, FFT, bands, smoothing, peaks, Channel; asymmetric window, verify latency (NFR-2) and bass separation; rebuild stream on device change |
-| T-041 | Spectrum view: canvas bars, Hz axis, dB axis, grid, hover tooltip |
+| T-041 | Spectrum view: canvas bars, Hz axis, dB axis, grid, hover tooltip; stop drawing while the window is minimised (T-013) |
 | T-042 | Visualizer settings (bands, range, decay, peaks) + perf pass (NFR-1/2) |
 
 ## M5 — Lyrics & devices

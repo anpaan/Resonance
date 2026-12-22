@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { startMedia } from './lib/media.svelte'
+  import { onMount, untrack } from 'svelte'
+  import { media, startMedia } from './lib/media.svelte'
   import NavRail from './lib/NavRail.svelte'
   import PlayerBar from './lib/PlayerBar.svelte'
   import { tabLabels, type Tab } from './lib/tabs'
+  import { followCover } from './lib/theme.svelte'
   import NowPlaying from './routes/NowPlaying.svelte'
   import Settings from './routes/Settings.svelte'
 
@@ -12,6 +13,13 @@
   onMount(() => {
     // Without media the app carries on, showing nothing playing (NFR-4).
     startMedia().catch((error) => console.error('media unavailable', error))
+  })
+
+  // Derived, so that other changes to the track do not ask for the accent again.
+  const coverHash = $derived(media.current?.cover_hash ?? null)
+  $effect(() => {
+    const hash = coverHash
+    untrack(() => void followCover(hash))
   })
 
   // Placeholders until the views get their own files (T-023, T-041).

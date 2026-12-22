@@ -48,6 +48,17 @@ export function onMediaChanged(
   return listen<MediaSnapshot | null>('media_changed', (event) => handler(event.payload))
 }
 
+/** A colour for each theme, as `#rrggbb`. */
+export interface Accent {
+  dark: string
+  light: string
+}
+
+/** `null` for a grey cover. Rejects if the hash is not the latest cover or it cannot be read. */
+export function coverAccent(hash: string): Promise<Accent | null> {
+  return invoke<Accent | null>('cover_accent', { hash })
+}
+
 /** Address of the cover with this hash. Only the latest cover is served. */
 export function coverUrl(hash: string): string {
   return convertFileSrc(hash, 'cover')

@@ -88,8 +88,8 @@ resonance/
 - APO-installed check: read registry/`DeviceSelector` state (approach to confirm) — otherwise warn heuristically.
 
 ### Theme
-- Cover → downscale to 64×64 → k-means / median-cut palette (crate `color-thief` or own) → pick vibrant accent.
-- Contrast fix: adjust OKLCH lightness until ≥ 4.5:1 against background (FR-73).
+- `src-tauri/src/accent.rs`: cover → 64×64 → OKLCH hue histogram weighted by chroma → strongest hue; a grey cover gives none, so Teal.
+- One colour per theme: lightness moves until contrast is ≥ 4.5:1 against `--bg` and `--raised` (FR-73). The UI asks with `cover_accent { hash }`.
 - UI: CSS variables in `ui/src/app.css` (`--bg`, `--surface`, `--raised`, `--line`, `--fg`, `--fg-muted`, `--accent`, `--accent-soft`, …), transitions 400 ms.
 
 ## Frontend structure (ui/)

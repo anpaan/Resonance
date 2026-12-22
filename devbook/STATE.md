@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-013)_
+_Last updated: 2026-12-22 by Claude Code (T-014)_
 
 ## Milestone
 **M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
@@ -17,13 +17,13 @@ _Last updated: 2026-12-22 by Claude Code (T-013)_
 | T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | done |
 | T-012 | `crates/media` from spike: snapshot, cover, controls, tests | done |
 | T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | done |
-| T-013 | Now Playing view: cover, meta, controls, progress | review |
-| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | todo |
+| T-013 | Now Playing view: cover, meta, controls, progress | done |
+| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | review |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-014 (needs a card).
+M2: T-020 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -39,6 +39,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
 - Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
 - `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
+- `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - No logging yet: a release build drops `eprintln!` output (T-015).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
