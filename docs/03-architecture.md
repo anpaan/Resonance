@@ -48,7 +48,7 @@ resonance/
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
 - Session choice: prefer app ids starting with `AppleInc.AppleMusicWin`, else current session.
-- Thumbnail: `IRandomAccessStreamReference` → bytes → cache by hash; send to UI as a `asset`/data URL.
+- Thumbnail: `IRandomAccessStreamReference` → bytes → cache by hash; served to the UI through the `cover` URI scheme.
 - Timeline: SMTC position is a snapshot (+ `LastUpdatedTime`); UI extrapolates position locally only while `position_moving`.
 - `MediaSnapshot { app_id, title, artist, album, raw_artist, raw_album, duration_ms?, position_ms, position_ts, position_moving, playing, can_prev, can_toggle, can_next, cover_hash? }`.
 
@@ -101,8 +101,8 @@ resonance/
 ## Commands / events (initial contract)
 | Kind | Name | Payload |
 |---|---|---|
-| cmd | `media_get` / `media_control` | → `MediaSnapshot` / `{action: prev|toggle|next}` |
-| evt | `media_changed` | `MediaSnapshot` |
+| cmd | `media_get` / `media_control` | → `MediaSnapshot \| null` / `{action: prev\|toggle\|next}` |
+| evt | `media_changed` | `MediaSnapshot \| null` |
 | cmd | `eq_list` `eq_save` `eq_apply` `eq_delete` `eq_bypass` | profiles |
 | cmd | `eq_response` | `EqProfile` → `[f, dB][]` (or compute in TS port) |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |

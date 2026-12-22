@@ -1,5 +1,6 @@
-// Typed wrappers over Tauri commands. Components call these, never `invoke` directly.
-import { invoke } from '@tauri-apps/api/core'
+// Typed wrappers over Tauri commands and events. Components call these, never `invoke` directly.
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export interface AppInfo {
   name: string
@@ -8,4 +9,46 @@ export interface AppInfo {
 
 export function appInfo(): Promise<AppInfo> {
   return invoke<AppInfo>('app_info')
+}
+
+/** Mirrors `media::MediaSnapshot`, which documents the fields. */
+export interface MediaSnapshot {
+  app_id: string
+  title: string
+  artist: string
+  album: string
+  raw_artist: string
+  raw_album: string
+  duration_ms: number | null
+  position_ms: number
+  position_ts: number
+  position_moving: boolean
+  playing: boolean
+  can_prev: boolean
+  can_toggle: boolean
+  can_next: boolean
+  cover_hash: string | null
+}
+
+export type MediaAction = 'prev' | 'toggle' | 'next'
+
+/** `null` while there is no media, or while the backend is still starting. */
+export function mediaGet(): Promise<MediaSnapshot | null> {
+  return invoke<MediaSnapshot | null>('media_get')
+}
+
+/** Rejects with a message if the player does not take the command. */
+export function mediaControl(action: MediaAction): Promise<void> {
+  return invoke<void>('media_control', { action })
+}
+
+export function onMediaChanged(
+  handler: (snapshot: MediaSnapshot | null) => void,
+): Promise<UnlistenFn> {
+  return listen<MediaSnapshot | null>('media_changed', (event) => handler(event.payload))
+}
+
+/** Address of the cover with this hash. Only the latest cover is served. */
+export function coverUrl(hash: string): string {
+  return convertFileSrc(hash, 'cover')
 }

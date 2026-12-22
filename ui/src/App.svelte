@@ -1,10 +1,17 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { startMedia } from './lib/media.svelte'
   import NavRail from './lib/NavRail.svelte'
   import PlayerBar from './lib/PlayerBar.svelte'
   import { tabLabels, type Tab } from './lib/tabs'
   import Settings from './routes/Settings.svelte'
 
   let tab = $state<Tab>('now-playing')
+
+  onMount(() => {
+    // Without media the app carries on, showing nothing playing (NFR-4).
+    startMedia().catch((error) => console.error('media unavailable', error))
+  })
 
   // Placeholders until the views get their own files (T-013, T-023, T-041).
   const emptyText: Record<Exclude<Tab, 'settings'>, string> = {
