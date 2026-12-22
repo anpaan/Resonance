@@ -1,6 +1,7 @@
 // No console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accent;
 mod commands;
 mod media;
 
@@ -15,7 +16,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             media::media_get,
-            media::media_control
+            media::media_control,
+            media::cover_accent
         ])
         .run(tauri::generate_context!())
         .expect("error while running Resonance");

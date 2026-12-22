@@ -5,6 +5,8 @@ use std::sync::OnceLock;
 use ::media::{Cover, MediaAction, MediaHandle, MediaSnapshot};
 use tauri::{http, AppHandle, Emitter, Manager, Runtime, State, UriSchemeContext};
 
+use crate::accent::{self, Accent};
+
 /// Empty while the media thread is starting, and for good if it could not start.
 #[derive(Default)]
 pub struct Media(OnceLock<MediaHandle>);
@@ -44,6 +46,22 @@ pub async fn media_control(app: AppHandle, action: MediaAction) -> Result<(), St
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+/// The accent of the latest cover, if it is the one asked for. `None` for a grey cover.
+#[tauri::command]
+pub async fn cover_accent(app: AppHandle, hash: String) -> Result<Option<Accent>, String> {
+    let cover = app
+        .state::<Media>()
+        .0
+        .get()
+        .and_then(MediaHandle::cover)
+        .filter(|cover| cover.hash == hash)
+        .ok_or("not the latest cover")?;
+    tauri::async_runtime::spawn_blocking(move || accent::from_cover(&cover.bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
 }
 
 /// `cover://<hash>`: the latest cover, if it is the one asked for.

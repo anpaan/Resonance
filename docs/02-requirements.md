@@ -68,7 +68,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could (later).
 |---|---|---|
 | FR-70 | M | Full window with 4 tabs: Now Playing (includes lyrics), Visualizer, EQ (includes AutoEQ import), Settings. |
 | FR-71 | S | Mini player mode (always-on-top, compact); switch in Settings and via button. |
-| FR-72 | M | Theme: "From album cover" (accent extracted from cover) or fixed themes (dark, light, + 2–3 presets). |
+| FR-72 | M | Theme dark or light. Accent "From album cover" (extracted from the cover) or fixed (Teal, Amber, Blue, Rose). |
 | FR-73 | M | Extracted accent must keep text contrast ≥ 4.5:1 (adjust lightness if needed). |
 | FR-74 | S | Smooth colour transition (~400 ms) on track change. |
 | FR-75 | S | Tray icon (show/hide, bypass EQ, quit); start with Windows (optional). |
