@@ -28,6 +28,8 @@ pub struct Open {
     store: EqStore,
     /// Why APO does not have the current text. `None` too while APO is not connected.
     apply_error: Option<String>,
+    /// APO still uses an older `active.txt`, which the start left alone.
+    unapplied: bool,
 }
 
 /// What the UI gets from every command here.
@@ -38,6 +40,7 @@ pub struct EqProfiles {
     bypass: bool,
     notice: Option<String>,
     apply_error: Option<String>,
+    unapplied: bool,
 }
 
 /// What the UI needs to draw a profile.
@@ -57,15 +60,42 @@ enum Action {
     Bypass(bool),
 }
 
+impl Profiles {
+    /// Runs `f` with the profiles locked. `open` runs before it under the same lock, the first
+    /// time only.
+    fn with<T>(&self, open: impl FnOnce() -> Open, f: impl FnOnce(&mut Open) -> T) -> T {
+        // The store replaces its data in one step, so a panic elsewhere leaves it usable.
+        let mut guard: MutexGuard<_> = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        f(guard.get_or_insert_with(open))
+    }
+}
+
 impl Open {
-    fn new(store: EqStore) -> Self {
+    /// Also does the work of the app's start, so that the first answer already has its result.
+    ///
+    /// Saved profiles are written to APO with `write`. Without them `Flat` would replace the EQ
+    /// that APO still has, and without its preamp the sound can get louder. So then `differs`
+    /// only checks whether APO uses another text.
+    fn new(
+        store: EqStore,
+        write: impl FnOnce(&str) -> Result<(), String>,
+        differs: impl FnOnce(&str) -> Result<bool, String>,
+    ) -> Self {
         if let Some(problem) = store.problem() {
             log::error!("EQ profiles: {problem}");
         }
-        Self {
+        let mut open = Self {
             store,
             apply_error: None,
+            unapplied: false,
+        };
+        if open.store.loaded_from_file() {
+            open.apply(write);
+        } else {
+            // A failed check is already in the log.
+            open.unapplied = open.text().and_then(|text| differs(&text)).unwrap_or(false);
         }
+        open
     }
 
     fn view(&self) -> EqProfiles {
@@ -75,11 +105,12 @@ impl Open {
             bypass: self.store.bypass(),
             notice: self.store.problem().map(notice),
             apply_error: self.apply_error.clone(),
+            unapplied: self.unapplied,
         }
     }
 
     /// The text that APO must have now.
-    pub fn text(&self) -> Result<String, String> {
+    fn text(&self) -> Result<String, String> {
         match self.store.selected_profile() {
             Some(profile) if !self.store.bypass() => ::eq::apo::write(profile).map_err(|error| {
                 log::error!("the EQ profile cannot be written: {error}");
@@ -89,21 +120,27 @@ impl Open {
         }
     }
 
-    /// After `active.txt` was written, or the connection was removed.
-    pub fn clear_apply_error(&mut self) {
-        self.apply_error = None;
+    /// Runs a setup or restore with the text that APO must have now.
+    pub fn change_connection<T>(
+        &mut self,
+        change: impl FnOnce(&str) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let result = change(&self.text()?)?;
+        self.applied();
+        Ok(result)
     }
 
     fn apply(&mut self, write: impl FnOnce(&str) -> Result<(), String>) {
-        self.apply_error = self.text().and_then(|text| write(&text)).err();
+        match self.text().and_then(|text| write(&text)) {
+            Ok(()) => self.applied(),
+            Err(error) => self.apply_error = Some(error),
+        }
     }
 
-    /// Only with saved profiles: else `Flat` would replace the EQ that APO still has, and
-    /// without its preamp the sound can get louder.
-    fn apply_at_start(&mut self, write: impl FnOnce(&str) -> Result<(), String>) {
-        if self.store.loaded_from_file() {
-            self.apply(write);
-        }
+    /// `active.txt` was written, or APO does not use it.
+    fn applied(&mut self) {
+        self.apply_error = None;
+        self.unapplied = false;
     }
 
     /// Runs the action, then `write` if the text in effect can have changed.
@@ -139,12 +176,17 @@ impl Open {
     }
 }
 
-/// Locks the profiles and runs `f`. Take `eq_setup::WriteLock` only inside `f`, never before.
+/// Locks the profiles, opens them if needed, and runs `f`. Take `eq_setup::WriteLock` only
+/// inside `f`, never before.
 pub fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Open) -> T) -> T {
-    let state = app.state::<Profiles>();
-    // The store replaces its data in one step, so a panic elsewhere leaves it usable.
-    let mut guard: MutexGuard<_> = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-    f(guard.get_or_insert_with(|| Open::new(open_store(app))))
+    let open = || {
+        Open::new(
+            open_store(app),
+            |text| eq_setup::write_active(app, text),
+            eq_setup::active_differs,
+        )
+    };
+    app.state::<Profiles>().with(open, f)
 }
 
 fn open_store(app: &AppHandle) -> EqStore {
@@ -163,13 +205,9 @@ fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     app.path().app_data_dir()
 }
 
-/// Brings APO in line with the saved profiles, if there are any, in the background.
+/// Opens the profiles in the background, unless a command was faster; see `Open::new`.
 pub fn start(app: AppHandle) {
-    tauri::async_runtime::spawn_blocking(move || {
-        with(&app, |open| {
-            open.apply_at_start(|text| eq_setup::write_active(&app, text));
-        });
-    });
+    tauri::async_runtime::spawn_blocking(move || with(&app, |_| ()));
 }
 
 async fn run(app: AppHandle, action: Action) -> Result<EqProfiles, String> {
@@ -268,7 +306,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::eq_setup::{testing::TempApo, write_if_connected};
+    use crate::eq_setup::{differs_if_connected, set_up, testing::TempApo, write_if_connected};
 
     /// Profiles and an APO folder, both in one temp folder.
     struct Fixture {
@@ -280,11 +318,9 @@ mod tests {
     impl Fixture {
         fn new(name: &str) -> Self {
             let tmp = TempApo::new(name);
-            Self {
-                apo: ApoConfig::at(tmp.path()),
-                open: Open::new(EqStore::open(tmp.path().join("data"))),
-                tmp,
-            }
+            let apo = ApoConfig::at(tmp.path());
+            let open = open(&apo);
+            Self { tmp, apo, open }
         }
 
         /// Connected, with a profile "Loud" (id 2) that is not selected.
@@ -304,10 +340,20 @@ mod tests {
 
         /// Starts the app again.
         fn start(&mut self) {
-            self.open = Open::new(EqStore::open(self.tmp.path().join("data")));
-            let apo = &self.apo;
-            self.open
-                .apply_at_start(|text| write_if_connected(Some(apo), text));
+            self.open = open(&self.apo);
+        }
+
+        fn unapplied(&self) -> bool {
+            self.open.view().unapplied
+        }
+
+        /// Not selected yet, so APO has "old text" and the app "Flat".
+        fn unapplied_start(name: &str) -> Self {
+            let mut f = Self::new(name);
+            f.apo.setup("old text").unwrap();
+            f.start();
+            assert!(f.unapplied());
+            f
         }
 
         fn eq_json(&self) -> PathBuf {
@@ -317,6 +363,15 @@ mod tests {
         fn active(&self) -> String {
             fs::read_to_string(self.tmp.active()).unwrap()
         }
+    }
+
+    /// Opens the profiles in the folder `data` beside APO's config.
+    fn open(apo: &ApoConfig) -> Open {
+        Open::new(
+            EqStore::open(apo.dir().join("data")),
+            |text| write_if_connected(Some(apo), text),
+            |text| differs_if_connected(Some(apo), text),
+        )
     }
 
     fn create(name: &str) -> Action {
@@ -362,6 +417,7 @@ mod tests {
                 "bypass": false,
                 "notice": null,
                 "apply_error": null,
+                "unapplied": false,
             })
         );
     }
@@ -410,7 +466,30 @@ mod tests {
 
         f.start();
         assert_eq!(f.open.view().apply_error, None);
+        assert!(!f.unapplied());
         assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn the_first_answer_has_the_result_of_the_start() {
+        let f = Fixture::connected("first-answer");
+        let answer = |profiles: &Profiles| profiles.with(|| open(&f.apo), |open| open.view());
+
+        // A failed write.
+        fs::remove_file(f.tmp.active()).unwrap();
+        fs::create_dir(f.tmp.active()).unwrap();
+        assert!(answer(&Profiles::default()).apply_error.is_some());
+        fs::remove_dir(f.tmp.active()).unwrap();
+
+        // An older EQ.
+        fs::remove_file(f.eq_json()).unwrap();
+        fs::write(f.tmp.active(), "old text").unwrap();
+        let profiles = Profiles::default();
+        assert!(answer(&profiles).unapplied);
+
+        // The start work runs only once.
+        let again = profiles.with(|| panic!("opened twice"), |open| open.view());
+        assert!(again.unapplied);
     }
 
     #[test]
@@ -419,7 +498,83 @@ mod tests {
         f.apo.setup("old text").unwrap();
         f.start();
         assert!(!f.open.store.loaded_from_file());
+        assert!(f.unapplied());
         assert_eq!(f.active(), "old text");
+    }
+
+    #[test]
+    fn a_first_start_without_an_older_eq_is_not_unapplied() {
+        // Not connected, but with an `active.txt`.
+        let mut f = Fixture::new("no-older-eq");
+        f.apo.write_active("old text").unwrap();
+        f.start();
+        assert!(!f.unapplied());
+
+        // Connected, with the same text.
+        f.apo.write_active(FLAT_TEXT).unwrap();
+        f.apo.setup(FLAT_TEXT).unwrap();
+        f.start();
+        assert!(!f.unapplied());
+
+        // Without `active.txt`.
+        fs::remove_file(f.tmp.active()).unwrap();
+        f.start();
+        assert!(!f.unapplied());
+
+        // The check fails: Windows denies reading a folder as a file.
+        fs::create_dir(f.tmp.active()).unwrap();
+        f.start();
+        assert!(!f.unapplied());
+    }
+
+    #[test]
+    fn unapplied_ends_with_a_successful_write() {
+        let mut f = Fixture::unapplied_start("unapplied-select");
+        // Creating writes nothing.
+        assert!(f.run(create("Other")).unwrap().unapplied);
+        assert!(!f.run(select("1")).unwrap().unapplied);
+        assert_eq!(f.active(), FLAT_TEXT);
+
+        let mut f = Fixture::unapplied_start("unapplied-bypass");
+        assert!(!f.run(Action::Bypass(true)).unwrap().unapplied);
+        assert_eq!(f.active(), BYPASS_TEXT);
+    }
+
+    #[test]
+    fn unapplied_ends_with_a_setup_or_restore() {
+        let failed = |_: &str| Err::<(), _>("failed".to_string());
+
+        let mut f = Fixture::unapplied_start("unapplied-setup");
+        assert!(f.open.change_connection(failed).is_err());
+        assert!(f.unapplied());
+        let apo = &f.apo;
+        f.open
+            .change_connection(|text| set_up(apo, text).map_err(|e| e.to_string()))
+            .unwrap();
+        assert!(!f.unapplied());
+        assert_eq!(f.active(), FLAT_TEXT);
+
+        let mut f = Fixture::unapplied_start("unapplied-restore");
+        let apo = &f.apo;
+        f.open
+            .change_connection(|_| apo.restore().map_err(|e| e.to_string()))
+            .unwrap();
+        assert!(!f.unapplied());
+    }
+
+    #[test]
+    fn unapplied_stays_after_a_failed_write() {
+        let mut f = Fixture::unapplied_start("unapplied-failed");
+        fs::remove_file(f.tmp.active()).unwrap();
+        fs::create_dir(f.tmp.active()).unwrap();
+        let view = f.run(select("1")).unwrap();
+        assert!(view.apply_error.is_some());
+        assert!(view.unapplied);
+
+        fs::remove_dir(f.tmp.active()).unwrap();
+        let view = f.run(select("1")).unwrap();
+        assert_eq!(view.apply_error, None);
+        assert!(!view.unapplied);
     }
 
     #[test]
@@ -428,11 +583,13 @@ mod tests {
         fs::write(f.eq_json(), "{").unwrap();
         f.start();
         assert!(f.open.view().notice.is_some());
+        assert!(f.unapplied());
         assert_eq!(f.active(), "old text");
 
         // The damaged file was renamed, so now there is none.
         f.start();
         assert_eq!(f.open.view().notice, None);
+        assert!(f.unapplied());
         assert_eq!(f.active(), "old text");
 
         f.run(select("1")).unwrap();
@@ -445,6 +602,7 @@ mod tests {
         fs::write(f.eq_json(), r#"{ "version": 2 }"#).unwrap();
         f.start();
         assert!(f.open.view().notice.unwrap().contains("newer version"));
+        assert!(f.unapplied());
         assert_eq!(f.active(), "old text");
 
         fs::remove_file(f.eq_json()).unwrap();
@@ -452,6 +610,7 @@ mod tests {
         fs::create_dir(f.eq_json()).unwrap();
         f.start();
         assert!(f.open.view().notice.unwrap().contains("Could not read"));
+        assert!(f.unapplied());
         assert_eq!(f.active(), "old text");
     }
 
@@ -562,9 +721,14 @@ mod tests {
 
     #[test]
     fn a_damaged_file_gives_a_notice() {
-        let tmp = TempApo::new("notice");
-        fs::write(tmp.path().join("eq.json"), "{").unwrap();
-        let view = Open::new(EqStore::open(tmp.path())).view();
-        assert!(view.notice.unwrap().contains("eq-damaged-001.json"));
+        let mut f = Fixture::connected("notice");
+        fs::write(f.eq_json(), "{").unwrap();
+        f.start();
+        assert!(f
+            .open
+            .view()
+            .notice
+            .unwrap()
+            .contains("eq-damaged-001.json"));
     }
 }
