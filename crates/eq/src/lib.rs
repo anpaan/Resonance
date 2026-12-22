@@ -16,6 +16,9 @@ pub const GAIN_MIN_DB: f64 = -30.0;
 pub const GAIN_MAX_DB: f64 = 30.0;
 pub const Q_MIN: f64 = 0.1;
 pub const Q_MAX: f64 = 100.0;
+/// Limits of the manual preamp. The auto preamp has none.
+pub const PREAMP_MIN_DB: f64 = -60.0;
+pub const PREAMP_MAX_DB: f64 = 12.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -83,6 +86,15 @@ impl fmt::Display for Field {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{0} is out of range")]
 pub struct OutOfRange(pub Field);
+
+/// Checks a manual preamp against its limits. Rejects values that are not finite.
+pub fn check_preamp(db: f64) -> Result<(), OutOfRange> {
+    if (PREAMP_MIN_DB..=PREAMP_MAX_DB).contains(&db) {
+        Ok(())
+    } else {
+        Err(OutOfRange(Field::Preamp))
+    }
+}
 
 impl Filter {
     /// Checks the values against the limits. The gain of LP and HP is ignored.

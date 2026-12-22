@@ -4,7 +4,7 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use std::fmt::Write;
 
 use crate::response::effective_preamp_db;
-use crate::{EqProfile, Field, Filter, FilterKind, OutOfRange};
+use crate::{check_preamp, EqProfile, Field, Filter, FilterKind, OutOfRange};
 
 /// What is written while the EQ is bypassed (FR-26).
 pub const BYPASS_TEXT: &str = "Preamp: 0 dB\n";
@@ -47,7 +47,7 @@ pub struct SkippedLine {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ParsedEq {
-    /// Sum of all `Preamp:` lines, 0 if there are none.
+    /// Sum of the accepted `Preamp:` lines, 0 if there are none.
     pub preamp_db: f64,
     pub filters: Vec<Filter>,
     pub skipped: Vec<SkippedLine>,
@@ -59,7 +59,9 @@ pub fn write(profile: &EqProfile) -> Result<String, OutOfRange> {
         filter.check()?;
     }
     let preamp = effective_preamp_db(profile);
-    if !preamp.is_finite() {
+    if !profile.auto_preamp {
+        check_preamp(preamp)?;
+    } else if !preamp.is_finite() {
         return Err(OutOfRange(Field::Preamp));
     }
     let mut out = format!("Preamp: {} dB\n", format_db(preamp));
@@ -120,18 +122,30 @@ pub fn parse(text: &str) -> ParsedEq {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        match parse_line(trimmed) {
-            Ok(Line::Preamp(db)) => parsed.preamp_db += db,
-            Ok(Line::Filter(filter)) => parsed.filters.push(filter),
-            Ok(Line::EmptySlot) => {}
-            Err(reason) => parsed.skipped.push(SkippedLine {
+        if let Err(reason) = parsed.add_line(trimmed) {
+            parsed.skipped.push(SkippedLine {
                 line: i + 1,
                 text: trimmed.to_owned(),
                 reason,
-            }),
+            });
         }
     }
     parsed
+}
+
+impl ParsedEq {
+    fn add_line(&mut self, line: &str) -> Result<(), SkipReason> {
+        match parse_line(line)? {
+            Line::Preamp(db) => {
+                let sum = self.preamp_db + db;
+                check_preamp(sum)?;
+                self.preamp_db = sum;
+            }
+            Line::Filter(filter) => self.filters.push(filter),
+            Line::EmptySlot => {}
+        }
+        Ok(())
+    }
 }
 
 enum Line {
@@ -145,11 +159,7 @@ fn parse_line(line: &str) -> Result<Line, SkipReason> {
     let (command, value) = line.split_once(':').ok_or(SkipReason::Malformed)?;
     let command = command.trim();
     if command.eq_ignore_ascii_case("Preamp") {
-        let db = read_number(value, Field::Preamp)?;
-        if !db.is_finite() {
-            return Err(OutOfRange(Field::Preamp).into());
-        }
-        return Ok(Line::Preamp(db));
+        return parse_preamp(value).map(Line::Preamp);
     }
     let is_filter = strip_prefix_ignore_case(command, "Filter")
         .is_some_and(|number| number.trim().chars().all(|c| c.is_ascii_digit()));
@@ -158,6 +168,18 @@ fn parse_line(line: &str) -> Result<Line, SkipReason> {
     } else {
         Err(SkipReason::UnsupportedCommand(command.to_owned()))
     }
+}
+
+/// The number must come first: in `- 6 dB` or `1 250 dB`, the last part alone would be wrong.
+fn parse_preamp(value: &str) -> Result<f64, SkipReason> {
+    if value.trim().is_empty() {
+        return Err(SkipReason::Missing(Field::Preamp));
+    }
+    let (number, rest) = split_number(value, false);
+    if strip_prefix_ignore_case(rest.trim_start(), "dB").is_none() {
+        return Err(SkipReason::BadNumber(Field::Preamp));
+    }
+    to_number(number, Field::Preamp)
 }
 
 fn parse_filter(value: &str) -> Result<Line, SkipReason> {
@@ -211,31 +233,36 @@ fn parse_filter(value: &str) -> Result<Line, SkipReason> {
     Ok(Line::Filter(filter))
 }
 
-/// Finds and reads the value of a field. Like APO, this ignores any other text on the line
+/// Finds and reads a value of a filter. Like APO, this ignores any other text on the line
 /// (`T60 target` of `Modal` filters, for example).
 fn read_number(params: &str, field: Field) -> Result<f64, SkipReason> {
     let (keyword, unit) = match field {
         Field::Fc => ("Fc", "Hz"),
         Field::Gain => ("Gain", "dB"),
         Field::Q => ("Q", ""),
-        Field::Preamp => ("", "dB"),
+        // Not a filter value, see `parse_preamp`.
+        Field::Preamp => return Err(SkipReason::Missing(field)),
     };
-    let is_fc = field == Field::Fc;
     let number = after_keyword(params, keyword)
-        .map(|rest| split_number(rest, is_fc))
+        .map(|rest| split_number(rest, field == Field::Fc))
         .find(|(number, rest)| {
             !number.is_empty() && strip_prefix_ignore_case(rest.trim_start(), unit).is_some()
         })
         .map(|(number, _)| number)
         .ok_or(SkipReason::Missing(field))?;
-    let number: String = number
+    to_number(number, field)
+}
+
+fn to_number(text: &str, field: Field) -> Result<f64, SkipReason> {
+    let number: String = text
         .chars()
         .filter(|&c| !is_no_break_space(c))
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
     let value: f64 = number.parse().map_err(|_| SkipReason::BadNumber(field))?;
     // APO takes a dot before the last three digits as a thousands separator.
-    let thousands = is_fc && number.len() >= 5 && number.as_bytes()[number.len() - 4] == b'.';
+    let thousands =
+        field == Field::Fc && number.len() >= 5 && number.as_bytes()[number.len() - 4] == b'.';
     Ok(if thousands { value * 1000.0 } else { value })
 }
 
@@ -349,10 +376,30 @@ mod tests {
     fn does_not_write_bad_values() {
         let bad = filter(FilterKind::Pk, f64::NAN, 0.0, 1.0);
         assert_eq!(write(&profile(0.0, vec![bad])), Err(OutOfRange(Field::Fc)));
-        assert_eq!(
-            write(&profile(f64::INFINITY, vec![])),
-            Err(OutOfRange(Field::Preamp))
-        );
+    }
+
+    #[test]
+    fn limits_the_manual_preamp() {
+        for (preamp, text) in [(-60.0, "Preamp: -60.0 dB\n"), (12.0, "Preamp: 12.0 dB\n")] {
+            assert_eq!(write(&profile(preamp, vec![])).unwrap(), text);
+            let parsed = parse(text);
+            assert_eq!(parsed.preamp_db, preamp);
+            assert_eq!(parsed.skipped, []);
+        }
+        for preamp in [-60.01, 12.01, f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                write(&profile(preamp, vec![])),
+                Err(OutOfRange(Field::Preamp))
+            );
+        }
+    }
+
+    #[test]
+    fn does_not_limit_the_auto_preamp() {
+        let boost = filter(FilterKind::Pk, 1000.0, 30.0, 1.0);
+        let mut profile = profile(0.0, vec![boost; 3]);
+        profile.auto_preamp = true;
+        assert!(write(&profile).unwrap().starts_with("Preamp: -90.0 dB\n"));
     }
 
     #[test]
@@ -496,6 +543,22 @@ mod tests {
     }
 
     #[test]
+    fn skips_a_preamp_that_takes_the_sum_over_a_limit() {
+        for (first, second) in [(8.0, 5.0), (-40.0, -21.0)] {
+            let parsed = parse(&format!(
+                "Preamp: {first} dB\nPreamp: {second} dB\nPreamp: -1 dB"
+            ));
+            assert_eq!(parsed.preamp_db, first - 1.0);
+            assert_eq!(parsed.skipped.len(), 1);
+            assert_eq!(parsed.skipped[0].line, 2);
+            assert_eq!(
+                parsed.skipped[0].reason,
+                SkipReason::OutOfRange(OutOfRange(Field::Preamp))
+            );
+        }
+    }
+
+    #[test]
     fn applies_the_thousands_rule() {
         for (text, fc) in [
             ("1.000", 1000.0),
@@ -560,7 +623,13 @@ mod tests {
                 range(Field::Gain),
             ),
             ("Filter 1: ON LPQ Fc 100 Hz Q 0", range(Field::Q)),
+            ("Preamp: - 6 dB", BadNumber(Field::Preamp)),
+            ("Preamp: 1 250 dB", BadNumber(Field::Preamp)),
+            ("Preamp: about -6 dB", BadNumber(Field::Preamp)),
+            ("Preamp: -6", BadNumber(Field::Preamp)),
             ("Preamp: 1e999 dB", range(Field::Preamp)),
+            ("Preamp: -60.1 dB", range(Field::Preamp)),
+            ("Preamp: 13.1 dB", range(Field::Preamp)),
             ("Filter 1: PK Fc 100 Hz Gain 3 dB Q 1", Malformed),
             ("Filter 1: ON", Malformed),
             ("some text", Malformed),

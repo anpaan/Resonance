@@ -47,7 +47,6 @@ ADR-001, ADR-002, ADR-003 accepted.
 - `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - No logging yet: a release build drops `eprintln!` output (T-015).
-- Auto preamp can be too small when narrow peaks overlap, or for a shelf near 20 Hz; the manual preamp has no limits yet (T-020, decisions in its report).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes

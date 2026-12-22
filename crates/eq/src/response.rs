@@ -16,6 +16,13 @@ pub const CURVE_MAX_HZ: f64 = 20_000.0;
 /// Default number of points of the curve.
 pub const CURVE_POINTS: usize = 512;
 
+/// Range searched for the highest gain: wider than the curve, up to half the sample rate.
+const SEARCH_MIN_HZ: f64 = 1.0;
+const SEARCH_MAX_HZ: f64 = SAMPLE_RATE_HZ / 2.0;
+const SEARCH_POINTS: usize = 512;
+/// Steps that narrow down each peak; 30 leave 5 millionths of the starting interval.
+const REFINE_STEPS: usize = 30;
+
 /// Computation noise, in 0.1 dB steps, that must not push the auto preamp to the next step.
 const ROUNDING_NOISE: f64 = 1e-6;
 
@@ -132,19 +139,58 @@ pub fn curve(filters: &[Filter], points: usize) -> Vec<CurvePoint> {
         .collect()
 }
 
-/// The preamp that keeps the curve at or below 0 dB: 0 or negative, in steps of 0.1 dB.
-pub fn auto_preamp_db(filters: &[Filter]) -> f64 {
+/// Highest gain of the enabled filters from 1 Hz to 24 kHz, 0 if it never goes above 0.
+fn peak_gain_db(filters: &[Filter]) -> f64 {
     let biquads = enabled_biquads(filters);
-    // A narrow peak can fall between two curve points, so look at the filter centres too.
-    let centres = filters
+    let range = SEARCH_MAX_HZ / SEARCH_MIN_HZ;
+    let grid = (0..SEARCH_POINTS)
+        .map(|i| SEARCH_MIN_HZ * range.powf(i as f64 / (SEARCH_POINTS - 1) as f64));
+    // A narrow peak can fall between two grid points, so sample around the filters too.
+    let around_filters = filters
         .iter()
         .filter(|f| f.enabled)
-        .map(|f| total_db(&biquads, f.fc));
-    let peak = curve(filters, CURVE_POINTS)
-        .iter()
-        .map(|p| p.gain_db)
-        .chain(centres)
-        .fold(0.0, f64::max);
+        .flat_map(|f| (-8..=8).map(move |k| f.fc * 2f64.powf(f64::from(k) / (4.0 * f.q))));
+    let mut freqs: Vec<f64> = grid
+        .chain(around_filters)
+        .filter(|freq| (SEARCH_MIN_HZ..=SEARCH_MAX_HZ).contains(freq))
+        .collect();
+    freqs.sort_by(f64::total_cmp);
+    let gains: Vec<f64> = freqs.iter().map(|&freq| total_db(&biquads, freq)).collect();
+
+    let last = freqs.len() - 1;
+    let mut peak = 0.0;
+    for (i, &gain) in gains.iter().enumerate() {
+        let (before, after) = (i.saturating_sub(1), (i + 1).min(last));
+        if gain > 0.0 && gain >= gains[before] && gain >= gains[after] {
+            let refined = refine_peak_db(&biquads, freqs[before], freqs[after]);
+            peak = f64::max(peak, gain.max(refined));
+        }
+    }
+    peak
+}
+
+/// Highest gain seen by a ternary search between two frequencies, on a log scale.
+fn refine_peak_db(biquads: &[Biquad], from: f64, to: f64) -> f64 {
+    let (mut low, mut high) = (from.ln(), to.ln());
+    let mut best = f64::NEG_INFINITY;
+    for _ in 0..REFINE_STEPS {
+        let third = (high - low) / 3.0;
+        let (left, right) = (low + third, high - third);
+        let left_db = total_db(biquads, left.exp());
+        let right_db = total_db(biquads, right.exp());
+        best = best.max(left_db).max(right_db);
+        if left_db < right_db {
+            low = left;
+        } else {
+            high = right;
+        }
+    }
+    best
+}
+
+/// The preamp that keeps the response at or below 0 dB: 0 or negative, in steps of 0.1 dB.
+pub fn auto_preamp_db(filters: &[Filter]) -> f64 {
+    let peak = peak_gain_db(filters);
     let steps = (peak * 10.0 - ROUNDING_NOISE).ceil().max(0.0);
     // `0.0 -` instead of a minus sign, so that no peak gives 0 and not -0.
     0.0 - steps / 10.0
@@ -249,6 +295,38 @@ mod tests {
             .fold(0.0, f64::max);
         assert!(curve_peak < 8.9, "the curve alone sees {curve_peak}");
         assert_eq!(auto_preamp_db(&[narrow]), -9.0);
+    }
+
+    #[test]
+    fn auto_preamp_sees_gain_below_the_curve() {
+        let low = filter(FilterKind::Lsc, 20.0, 6.0, 0.7);
+        assert_eq!(auto_preamp_db(&[low]), -6.0);
+    }
+
+    #[test]
+    fn auto_preamp_matches_a_dense_scan() {
+        let two_peaks = |q: f64, distance: f64| {
+            let second = 1000.0 * 2f64.powf(distance / q);
+            vec![
+                filter(FilterKind::Pk, 1000.0, 9.0, q),
+                filter(FilterKind::Pk, second, 9.0, q),
+            ]
+        };
+        let mut cases = vec![vec![filter(FilterKind::Lsc, 1000.0, 6.0, 10.0)]];
+        for q in [5.0, 50.0] {
+            for distance in [0.1, 0.3, 0.6, 1.0, 1.5] {
+                cases.push(two_peaks(q, distance));
+            }
+        }
+        const POINTS: usize = 100_000;
+        for filters in cases {
+            let biquads = enabled_biquads(&filters);
+            let peak = (0..=POINTS)
+                .map(|i| total_db(&biquads, 24_000f64.powf(i as f64 / POINTS as f64)))
+                .fold(0.0, f64::max);
+            let rest = peak + auto_preamp_db(&filters);
+            assert!((-0.11..=0.001).contains(&rest), "{filters:?}: {rest}");
+        }
     }
 
     #[test]
