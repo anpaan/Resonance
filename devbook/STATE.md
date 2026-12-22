@@ -30,8 +30,6 @@ ADR-001, ADR-002, ADR-003 accepted.
 
 ## Known issues / open questions
 - Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18).
-- Apple Music starts playing about 1-3.5 s after the title changes; with the ADR-003 rule our position runs ahead, then drops back. Decide before T-013 (T-012).
-- Idle Apple Music publishes a session titled "Not Playing" with no artist; decide how the UI shows it (T-012).
 - Asymmetric FFT window is simulated only; verify in T-040.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).

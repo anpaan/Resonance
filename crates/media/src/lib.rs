@@ -12,6 +12,8 @@ use std::thread::JoinHandle;
 
 use serde::{Deserialize, Serialize};
 
+/// Start of Apple Music's app id.
+const APPLE_MUSIC: &str = "AppleInc.AppleMusicWin";
 const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
@@ -42,11 +44,13 @@ pub struct MediaSnapshot {
     pub raw_album: String,
     /// `None` while the player has not published it.
     pub duration_ms: Option<u64>,
-    /// Position at `position_ts`. While `playing`, the position now is
-    /// `position_ms + (now - position_ts)`.
+    /// Position at `position_ts`. While `position_moving`, the position now is
+    /// `position_ms + (now - position_ts)`; otherwise it stands still.
     pub position_ms: u64,
     /// Unix time in ms.
     pub position_ts: i64,
+    /// Playing, and not waiting for a new track to start.
+    pub position_moving: bool,
     pub playing: bool,
     pub can_prev: bool,
     pub can_toggle: bool,
@@ -54,6 +58,19 @@ pub struct MediaSnapshot {
     /// Matches [`Cover::hash`]. Just after a track change this can still be the previous
     /// track's cover; the right one follows in the next change.
     pub cover_hash: Option<String>,
+}
+
+fn is_apple_music(app_id: &str) -> bool {
+    app_id.starts_with(APPLE_MUSIC)
+}
+
+/// With nothing loaded, Apple Music publishes a placeholder track. Its title may be localised,
+/// so this looks at the other fields.
+fn is_idle_apple_music(snapshot: &MediaSnapshot) -> bool {
+    is_apple_music(&snapshot.app_id)
+        && snapshot.raw_artist.is_empty()
+        && snapshot.duration_ms.is_none()
+        && !snapshot.playing
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,7 +140,7 @@ pub struct MediaHandle {
 
 impl MediaHandle {
     /// Starts watching. `on_change` runs on the worker thread each time the snapshot changes,
-    /// with `None` when there is no session any more. It must not call
+    /// with `None` when there is no media any more. It must not call
     /// [`control`](Self::control) or drop the handle: both wait for that thread.
     pub fn start<F>(on_change: F) -> Result<Self, MediaError>
     where
@@ -144,7 +161,8 @@ impl MediaHandle {
         })
     }
 
-    /// The latest snapshot; `None` if there is no session.
+    /// The latest snapshot; `None` if there is no session or Apple Music is idle. In the idle
+    /// case [`control`](Self::control) still works.
     pub fn snapshot(&self) -> Option<MediaSnapshot> {
         lock(&self.shared).snapshot.clone()
     }
@@ -203,6 +221,38 @@ mod tests {
     fn hash_matches_the_fnv1a_reference() {
         assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
         assert_eq!(fnv1a(b"foobar"), 0x8594_4171_f739_67e8);
+    }
+
+    #[test]
+    fn idle_apple_music_is_no_media() {
+        let idle = MediaSnapshot {
+            app_id: "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App".into(),
+            title: "Not Playing".into(),
+            artist: String::new(),
+            album: String::new(),
+            raw_artist: String::new(),
+            raw_album: String::new(),
+            duration_ms: None,
+            position_ms: 0,
+            position_ts: 0,
+            position_moving: false,
+            playing: false,
+            can_prev: true,
+            can_toggle: true,
+            can_next: true,
+            cover_hash: Some("0".into()),
+        };
+        let check = |change: fn(&mut MediaSnapshot)| {
+            let mut snapshot = idle.clone();
+            change(&mut snapshot);
+            is_idle_apple_music(&snapshot)
+        };
+        assert!(check(|_| ()));
+        assert!(check(|s| s.title = "Another language".into()));
+        assert!(!check(|s| s.app_id = "Brave".into()));
+        assert!(!check(|s| s.raw_artist = "Muse".into()));
+        assert!(!check(|s| s.duration_ms = Some(1)));
+        assert!(!check(|s| s.playing = true));
     }
 
     #[test]

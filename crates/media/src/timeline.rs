@@ -1,6 +1,6 @@
 //! Playback position rules (ADR-003). Pure: the caller passes the time in.
 
-/// After a track change or resume, players repeat a stale position for this long.
+/// After a resume, players repeat a stale position for this long.
 const SETTLE_MS: i64 = 2_000;
 /// Backward jumps at least this large are real seeks, even while settling.
 const MIN_SEEK_MS: i64 = 3_000;
@@ -43,17 +43,34 @@ pub(crate) struct Timeline {
     playing: bool,
     /// Position and time of the last reading, to skip it when it is read again.
     seen: Option<(i64, Option<i64>)>,
-    /// Last track change or resume.
-    started_ms: Option<i64>,
     resumed_ms: Option<i64>,
-    /// No reading has arrived since the track changed, so `current` is the old track's.
+    /// Backward jumps are suspect for [`SETTLE_MS`] from here: the last resume, unless the
+    /// track changed since.
+    settling_from_ms: Option<i64>,
+    /// No reading has arrived since the track changed.
     new_track: bool,
+    /// The track has not started to play yet, so the position stands still.
+    held: bool,
 }
 
 impl Timeline {
-    pub fn track_changed(&mut self, now_ms: i64) {
-        self.started_ms = Some(now_ms);
+    /// `hold` is for players that announce a track before it plays: the position stays at the
+    /// start until the player's own position moves forward.
+    pub fn track_changed(&mut self, hold: bool, now_ms: i64) {
+        self.settling_from_ms = None;
         self.new_track = true;
+        self.held = hold;
+        if hold {
+            self.current = Some(Position {
+                position_ms: 0,
+                at_ms: now_ms,
+            });
+        }
+    }
+
+    /// Whether the position moves on from the one [`update`](Self::update) returned.
+    pub fn moving(&self) -> bool {
+        self.playing && !self.held
     }
 
     pub fn update(&mut self, reading: Reading, playing: bool, now_ms: i64) -> Position {
@@ -71,15 +88,17 @@ impl Timeline {
         if playing != self.playing {
             // The player may not publish a new position here. Freeze ours on pause, and on
             // resume count from now instead of from the time of the pause.
-            let position_ms = extrapolate(current, self.playing, now_ms);
-            current = Position {
-                position_ms: position_ms.min(reading.duration_ms.unwrap_or(i64::MAX)),
-                at_ms: now_ms,
-            };
+            if !self.held {
+                let position_ms = extrapolate(current, self.playing, now_ms);
+                current = Position {
+                    position_ms: position_ms.min(reading.duration_ms.unwrap_or(i64::MAX)),
+                    at_ms: now_ms,
+                };
+            }
             self.playing = playing;
             if playing {
-                self.started_ms = Some(now_ms);
                 self.resumed_ms = Some(now_ms);
+                self.settling_from_ms = Some(now_ms);
             }
         }
 
@@ -89,11 +108,20 @@ impl Timeline {
             if let (true, Some(resumed_ms)) = (playing, self.resumed_ms) {
                 at_ms = at_ms.max(resumed_ms);
             }
-            let back_ms = extrapolate(current, playing, at_ms) - reading.position_ms;
-            let settling = self.started_ms.is_some_and(|t| now_ms - t <= SETTLE_MS);
-            let stale =
-                playing && settling && !self.new_track && (1..MIN_SEEK_MS).contains(&back_ms);
-            if !stale {
+            let back_ms = extrapolate(current, self.moving(), at_ms) - reading.position_ms;
+            let accept = if self.new_track {
+                // While held this can still be the old track's, so it never ends the hold.
+                true
+            } else if self.held {
+                self.held = back_ms >= 0;
+                back_ms != 0
+            } else {
+                let settling = self
+                    .settling_from_ms
+                    .is_some_and(|t| now_ms - t <= SETTLE_MS);
+                !(playing && settling && (1..MIN_SEEK_MS).contains(&back_ms))
+            };
+            if accept {
                 current = Position {
                     position_ms: reading.position_ms,
                     at_ms,
@@ -106,9 +134,8 @@ impl Timeline {
         current
     }
 }
-
-fn extrapolate(from: Position, playing: bool, at_ms: i64) -> i64 {
-    if playing {
+fn extrapolate(from: Position, moving: bool, at_ms: i64) -> i64 {
+    if moving {
         (from.position_ms + at_ms - from.at_ms).max(0)
     } else {
         from.position_ms
@@ -159,28 +186,78 @@ mod tests {
     }
 
     #[test]
-    fn ignores_stale_position_after_track_start() {
+    fn holds_a_repeated_start_until_it_moves_forward() {
         let mut t = playing();
-        t.track_changed(T0 + 500);
-        // Still the old track's timeline.
-        assert_eq!(t.update(reading(60_000, 0), true, T0 + 500), at(60_000, 0));
+        t.track_changed(true, T0 + 500);
+        // Still the old track's timeline, already seen.
+        assert_eq!(t.update(reading(60_000, 0), true, T0 + 500), at(0, 500));
+        assert!(!t.moving());
         assert_eq!(t.update(reading(0, 600), true, T0 + 600), at(0, 600));
         assert_eq!(t.update(reading(0, 1_600), true, T0 + 1_600), at(0, 600));
+        assert_eq!(t.update(reading(0, 3_100), true, T0 + 3_100), at(0, 600));
+        assert!(!t.moving());
         assert_eq!(
-            t.update(reading(2_000, 2_600), true, T0 + 2_600),
-            at(2_000, 2_600)
+            t.update(reading(1_000, 4_000), true, T0 + 4_000),
+            at(1_000, 4_000)
         );
+        assert!(t.moving());
+        // Back to normal: readings count as published.
+        assert_eq!(
+            t.update(reading(1_000, 4_300), true, T0 + 4_300),
+            at(1_000, 4_300)
+        );
+        assert!(t.moving());
     }
 
     #[test]
-    fn accepts_a_new_track_that_starts_slightly_behind_the_old_one() {
-        let mut t = Timeline::default();
-        t.update(reading(2_000, 0), true, T0);
-        t.track_changed(T0 + 100);
-        t.update(reading(2_000, 0), true, T0 + 100);
-        assert_eq!(t.update(reading(0, 200), true, T0 + 200), at(0, 200));
+    fn a_late_reading_of_the_old_track_does_not_end_the_hold() {
+        let mut t = playing();
+        t.track_changed(true, T0 + 900);
+        t.update(reading(60_000, 0), true, T0 + 900);
+        assert_eq!(
+            t.update(reading(61_000, 1_000), true, T0 + 1_000),
+            at(61_000, 1_000)
+        );
+        assert!(!t.moving());
+        assert_eq!(t.update(reading(0, 1_100), true, T0 + 1_100), at(0, 1_100));
+        assert!(!t.moving());
+        t.update(reading(1_000, 3_000), true, T0 + 3_000);
+        assert!(t.moving());
     }
 
+    #[test]
+    fn pause_and_resume_do_not_end_the_hold() {
+        let mut t = playing();
+        t.track_changed(true, T0 + 100);
+        t.update(reading(0, 200), true, T0 + 200);
+        assert_eq!(t.update(reading(0, 200), false, T0 + 1_000), at(0, 200));
+        assert_eq!(t.update(reading(0, 1_100), false, T0 + 1_100), at(0, 200));
+        assert_eq!(t.update(reading(0, 1_100), true, T0 + 9_000), at(0, 200));
+        assert_eq!(t.update(reading(0, 9_500), true, T0 + 9_500), at(0, 200));
+        assert!(!t.moving());
+        assert_eq!(
+            t.update(reading(1_000, 10_000), true, T0 + 10_000),
+            at(1_000, 10_000)
+        );
+        assert!(t.moving());
+    }
+
+    #[test]
+    fn other_players_keep_moving_after_one_reading() {
+        let mut t = Timeline::default();
+        t.update(reading(2_000, 0), true, T0);
+        t.track_changed(false, T0 + 100);
+        t.update(reading(2_000, 0), true, T0 + 100);
+        assert!(t.moving());
+        assert_eq!(t.update(reading(0, 200), true, T0 + 200), at(0, 200));
+        assert_eq!(t.update(reading(0, 200), true, T0 + 5_000), at(0, 200));
+        assert!(t.moving());
+        // No settle rule after a track change: a small step back counts at once.
+        let mut t = playing();
+        t.track_changed(false, T0 + 100);
+        t.update(reading(0, 200), true, T0 + 200);
+        assert_eq!(t.update(reading(0, 1_200), true, T0 + 1_200), at(0, 1_200));
+    }
     #[test]
     fn ignores_stale_position_after_resume() {
         let mut t = Timeline::default();

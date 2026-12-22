@@ -17,9 +17,11 @@ use windows::Storage::Streams::DataReader;
 use windows_future::{AsyncOperationCompletedHandler, IAsyncOperation};
 
 use crate::timeline::{Reading, Timeline};
-use crate::{lock, text, Cover, MediaAction, MediaError, MediaSnapshot, Shared, MAX_COVER_BYTES};
+use crate::{
+    is_apple_music, is_idle_apple_music, lock, text, Cover, MediaAction, MediaError, MediaSnapshot,
+    Shared, MAX_COVER_BYTES,
+};
 
-const APPLE_MUSIC: &str = "AppleInc.AppleMusicWin";
 /// Events come in pairs; wait this long for the rest before reading.
 const BURST: Duration = Duration::from_millis(20);
 /// A player that hangs must not block the worker for ever.
@@ -205,7 +207,7 @@ impl<F: FnMut(Option<MediaSnapshot>)> Worker<F> {
         (self.on_change)(snapshot);
     }
 
-    /// `None` if there is no session or it cannot be read.
+    /// `None` if there is no session, it cannot be read, or Apple Music is idle.
     fn read(&mut self) -> Option<MediaSnapshot> {
         let session = self.attached.as_ref()?.session.clone();
         if self.media_dirty {
@@ -215,7 +217,8 @@ impl<F: FnMut(Option<MediaSnapshot>)> Worker<F> {
                         != (&track.title, &track.raw_artist, &track.raw_album)
                 });
                 if changed {
-                    self.timeline.track_changed(now_ms());
+                    let hold = is_apple_music(&self.app_id);
+                    self.timeline.track_changed(hold, now_ms());
                 }
                 self.track = Some(track);
                 self.cover = cover.map(Arc::new);
@@ -228,7 +231,7 @@ impl<F: FnMut(Option<MediaSnapshot>)> Worker<F> {
             .timeline
             .update(playback.reading, playback.playing, now_ms());
         let (artist, album) = text::artist_album(&track.raw_artist, &track.raw_album);
-        Some(MediaSnapshot {
+        let snapshot = MediaSnapshot {
             app_id: self.app_id.clone(),
             title: track.title.clone(),
             artist,
@@ -238,12 +241,14 @@ impl<F: FnMut(Option<MediaSnapshot>)> Worker<F> {
             duration_ms: playback.reading.duration_ms.map(|ms| ms.max(0) as u64),
             position_ms: position.position_ms.max(0) as u64,
             position_ts: position.at_ms,
+            position_moving: self.timeline.moving(),
             playing: playback.playing,
             can_prev: playback.can_prev,
             can_toggle: playback.can_toggle,
             can_next: playback.can_next,
             cover_hash: self.cover.as_ref().map(|c| c.hash.clone()),
-        })
+        };
+        (!is_idle_apple_music(&snapshot)).then_some(snapshot)
     }
 
     fn control(&self, action: MediaAction) -> Result<(), MediaError> {
@@ -271,7 +276,7 @@ fn pick_session(manager: &Manager) -> Option<(Session, String)> {
         sessions
             .into_iter()
             .filter_map(with_id)
-            .find(|(_, id)| id.starts_with(APPLE_MUSIC))
+            .find(|(_, id)| is_apple_music(id))
     });
     // With no session, GetCurrentSession returns null, which arrives here as an error.
     apple_music.or_else(|| manager.GetCurrentSession().ok().and_then(with_id))

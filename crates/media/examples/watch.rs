@@ -55,14 +55,18 @@ fn main() -> Result<(), MediaError> {
 /// The whole snapshot when the track, cover or session changed, else only the playback state.
 fn describe(old: Option<&MediaSnapshot>, new: Option<&MediaSnapshot>) -> String {
     let Some(new) = new else {
-        return "NO SESSION".into();
+        return "NO MEDIA".into();
     };
     let now_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64);
     let state = format!(
         "{} pos={} (set {} ms ago) duration={}",
-        if new.playing { "playing" } else { "paused " },
+        match (new.playing, new.position_moving) {
+            (true, true) => "playing",
+            (true, false) => "HELD   ",
+            _ => "paused ",
+        },
         clock(new.position_ms),
         now_ms - new.position_ts,
         new.duration_ms.map_or("unknown".into(), clock),
