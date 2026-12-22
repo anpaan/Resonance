@@ -69,7 +69,7 @@ resonance/
 - Writer is `crates/apo`: it targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one active line `Include: Resonance\active.txt` (relative path, set at first run). Earlier versions of `config.txt` are kept as `Resonance\config-backup-NNN.txt`. No elevation unless a write is denied.
 - Atomic write: write `active.txt.tmp` → rename.
 - Bypass = write a file with only `Preamp: 0 dB`.
-- `src-tauri/src/eq_profiles.rs` writes the profile in effect at app start and after each change that can alter it, but only while our Include line is in `config.txt`. The start writes only when the profiles were loaded from a valid `eq.json`; without one (missing, damaged, newer, unreadable) it leaves `active.txt` alone, because the new "Flat" profile would remove the old preamp and the sound could get louder. Setup and repair write it before they change `config.txt`.
+- `src-tauri/src/eq_profiles.rs` writes the profile in effect at app start and after each change that can alter it, but only while our Include line is in `config.txt`. The start writes only when the profiles were loaded from a valid `eq.json`; without one (missing, damaged, newer, unreadable) it leaves `active.txt` alone, because the new "Flat" profile would remove the old preamp and the sound could get louder. Setup and repair write it before they change `config.txt`. This start work runs when the profiles are first opened, by a command or in the background; `unapplied` in the answer means that the start left an older, different `active.txt` in use, until the next successful write, setup or restore.
 - Lock order: the profiles (`eq_profiles::with`) first, then `eq_setup::WriteLock`.
 
 ### Visualizer (crates/audio-capture)
@@ -116,7 +116,7 @@ resonance/
 | cmd | `media_get` / `media_control` | → `MediaSnapshot \| null` / `{action: prev\|toggle\|next}` |
 | evt | `media_changed` | `MediaSnapshot \| null` |
 | cmd | `eq_status` `eq_setup` `eq_restore` | → `{state: not_installed\|no_include\|other_content\|ready}`, plus `has_backup` with `no_include` and `active_exists` with `ready`. All writes in APO's folder hold `eq_setup::WriteLock` |
-| cmd | `eq_profiles` `eq_create` `eq_save` `eq_delete` `eq_select` `eq_bypass` | none / `{name, from?}` / `{profile}` / `{id}` / `{id}` / `{on}` → `{profiles, selected, bypass, notice, apply_error}` |
+| cmd | `eq_profiles` `eq_create` `eq_save` `eq_delete` `eq_select` `eq_bypass` | none / `{name, from?}` / `{profile}` / `{id}` / `{id}` / `{on}` → `{profiles, selected, bypass, notice, apply_error, unapplied}` |
 | cmd | `eq_response` | `{profile}` → `{points: [{freq, gain_db}], preamp_db}` |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
 | cmd | `autoeq_search` `autoeq_import` | query / result id |

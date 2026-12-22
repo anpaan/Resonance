@@ -159,6 +159,11 @@ impl ApoConfig {
         file::write_atomic(&self.active_path(), text.as_bytes(), false)
     }
 
+    /// The bytes of `active.txt`; `None` if there is no such file.
+    pub fn read_active(&self) -> Result<Option<Vec<u8>>> {
+        read_if_exists(&self.active_path())
+    }
+
     fn config_path(&self) -> PathBuf {
         self.dir.join(CONFIG_FILE)
     }
@@ -186,12 +191,7 @@ impl ApoConfig {
     }
 
     fn read_config(&self) -> Result<Option<Vec<u8>>> {
-        let path = self.config_path();
-        match fs::read(&path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error::io(&path, e)),
-        }
+        read_if_exists(&self.config_path())
     }
 
     /// Number and path of every backup, lowest number first.
@@ -224,6 +224,14 @@ impl ApoConfig {
                 result => return result.map_err(|e| Error::io(&path, e)),
             }
         }
+    }
+}
+
+fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Error::io(path, e)),
     }
 }
 
@@ -636,6 +644,25 @@ mod tests {
             "{error:?}"
         );
         assert_eq!(names(&f.apo.our_dir()), ["active.txt"]);
+    }
+
+    #[test]
+    fn read_active_returns_the_bytes_or_none() {
+        let f = Fixture::empty();
+        assert_eq!(f.apo.read_active().unwrap(), None);
+        fs::create_dir(f.apo.our_dir()).unwrap();
+        assert_eq!(f.apo.read_active().unwrap(), None);
+        // Not valid UTF-8.
+        fs::write(f.ours("active.txt"), b"# caf\xe9\r\n").unwrap();
+        assert_eq!(f.apo.read_active().unwrap().unwrap(), b"# caf\xe9\r\n");
+
+        fs::remove_file(f.ours("active.txt")).unwrap();
+        // Windows denies reading a folder as a file.
+        fs::create_dir(f.ours("active.txt")).unwrap();
+        assert!(matches!(
+            f.apo.read_active(),
+            Err(Error::AccessDenied { .. })
+        ));
     }
 
     #[test]

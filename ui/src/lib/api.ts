@@ -105,6 +105,8 @@ export interface EqProfiles {
   notice: string | null
   /** Why Equalizer APO does not have the current EQ, as a text for the user. */
   apply_error: string | null
+  /** Equalizer APO still uses an older EQ, found at the start of the app. */
+  unapplied: boolean
 }
 
 // These six return the full state. A rejected change has changed nothing.

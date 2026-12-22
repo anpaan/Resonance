@@ -99,7 +99,7 @@
     <p>{profiles.state.notice}</p>
   {/if}
   {#if profiles.state.apply_error}
-    <div class="apply-error">
+    <div class="message">
       <p role="alert">{profiles.state.apply_error}</p>
       <button
         type="button"
@@ -108,6 +108,21 @@
         onclick={() => void applyAgain()}
       >
         Try again
+      </button>
+    </div>
+  {:else if profiles.state.unapplied}
+    <div class="message">
+      <p>
+        Equalizer APO still uses your earlier EQ, not "{profile.name}". Applying it can make the
+        sound louder. Turn the volume down first.
+      </p>
+      <button
+        type="button"
+        class="action"
+        disabled={profiles.busy}
+        onclick={() => void applyAgain()}
+      >
+        Apply
       </button>
     </div>
   {/if}
@@ -235,18 +250,20 @@
     line-height: 1.5;
   }
 
-  .apply-error {
+  .message {
     display: flex;
     align-items: center;
     gap: 16px;
     margin-bottom: 12px;
   }
 
-  .apply-error p {
+  .message p {
+    min-width: 0;
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
-  .apply-error button {
+  .message button {
     flex: none;
   }
 

@@ -63,7 +63,7 @@ pub async fn eq_restore(app: AppHandle) -> Result<EqStatus, String> {
 }
 
 /// `setup` keeps an existing `active.txt`, which can be old, so it is written first.
-fn set_up(apo: &ApoConfig, text: &str) -> ::apo::Result<()> {
+pub fn set_up(apo: &ApoConfig, text: &str) -> ::apo::Result<()> {
     apo.write_active(text)?;
     apo.setup(text)
 }
@@ -78,10 +78,9 @@ async fn change_locked(
 ) -> Result<EqStatus, String> {
     tauri::async_runtime::spawn_blocking(move || {
         eq_profiles::with(&app, |profiles| {
-            let text = profiles.text()?;
-            let status = locked(&app, || change(find()?.as_ref(), name, action, &text))?;
-            profiles.clear_apply_error();
-            Ok(status)
+            profiles.change_connection(|text| {
+                locked(&app, || change(find()?.as_ref(), name, action, text))
+            })
         })
     })
     .await
@@ -111,6 +110,23 @@ pub fn write_if_connected(apo: Option<&ApoConfig>, text: &str) -> Result<(), Str
         log::error!("writing the EQ to Equalizer APO failed: {error}");
         apply_error(&error).to_string()
     })
+}
+
+/// Whether APO uses an `active.txt` with another text. Call it with the profiles locked:
+/// every write holds that lock too.
+pub fn active_differs(text: &str) -> Result<bool, String> {
+    differs_if_connected(find()?.as_ref(), text)
+}
+
+/// Not connected, not installed or no `active.txt` is `false`: then no other EQ of ours plays.
+pub fn differs_if_connected(apo: Option<&ApoConfig>, text: &str) -> Result<bool, String> {
+    let Some(apo) = apo else { return Ok(false) };
+    let status = apo.status().map_err(|error| check_failed(&error))?;
+    if matches!(status.config, ConfigState::NoInclude { .. }) {
+        return Ok(false);
+    }
+    let active = apo.read_active().map_err(|error| check_failed(&error))?;
+    Ok(active.is_some_and(|active| active != text.as_bytes()))
 }
 
 /// APO's config folder, `None` if APO is not installed.
