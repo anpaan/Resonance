@@ -90,11 +90,11 @@ resonance/
 ### Theme
 - Cover → downscale to 64×64 → k-means / median-cut palette (crate `color-thief` or own) → pick vibrant accent.
 - Contrast fix: adjust OKLCH lightness until ≥ 4.5:1 against background (FR-73).
-- UI: CSS variables `--accent`, `--accent-soft`, `--bg`, `--fg`, transitions 400 ms.
+- UI: CSS variables in `ui/src/app.css` (`--bg`, `--surface`, `--raised`, `--line`, `--fg`, `--fg-muted`, `--accent`, `--accent-soft`, …), transitions 400 ms.
 
 ## Frontend structure (ui/)
 - Plain Svelte 5 + Vite, no SvelteKit; tabs are components, not URL routes.
-- `routes/` → tabs: `NowPlaying`, `Visualizer`, `Eq`, `AutoEq`, `Lyrics`, `Settings`; `MiniPlayer` separate window.
+- `routes/` → tabs: `NowPlaying` (lyrics / spectrum switch), `Visualizer`, `Eq` (with "Add from AutoEQ"), `Settings`; `MiniPlayer` separate window.
 - `lib/stores/` (media, eq, settings, theme), `lib/canvas/` (spectrum renderer, eq curve editor), `lib/api.ts` (typed wrappers over `invoke`).
 - Canvas 2D first; WebGL only if 60 fps is not reached.
 

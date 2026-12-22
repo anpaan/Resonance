@@ -1,9 +1,68 @@
-/* Theme tokens arrive in T-011. */
+/* Theme tokens. Components use these only, never raw colours. Dark is the default. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
+
+  --bg: #131518;
+  --surface: #181a1e;
+  --raised: #202328;
+  --line: #23262b;
+  --line-strong: #33373e;
+  --fg: #eceef1;
+  --fg-secondary: #c3c7cd;
+  --fg-muted: #a3a8b0;
+  --fg-dim: #8a9099; /* inactive lyrics */
+  --accent: #86cdbd; /* active tab, progress, bars and curves only */
+  --accent-soft: color-mix(in oklab, var(--accent) 5%, var(--bg));
+
+  --radius: 10px;
+  --radius-lg: 12px;
+
   font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --raised: #e9ebee;
+  --line: #dfe2e6;
+  --line-strong: #c9cdd3;
+  --fg: #16181c;
+  --fg-secondary: #3f444c;
+  --fg-muted: #565c66;
+  --fg-dim: #5f6570;
+  --accent: #1f6f61;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow: hidden; /* only the content area scrolls */
 }
 
 body {
-  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }

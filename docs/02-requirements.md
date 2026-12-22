@@ -66,7 +66,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could (later).
 ### UI & settings (FR-7x)
 | ID | Pri | Requirement |
 |---|---|---|
-| FR-70 | M | Full window with tabs: Now Playing, Visualizer, EQ, AutoEQ, Lyrics, Settings. |
+| FR-70 | M | Full window with 4 tabs: Now Playing (includes lyrics), Visualizer, EQ (includes AutoEQ import), Settings. |
 | FR-71 | S | Mini player mode (always-on-top, compact); switch in Settings and via button. |
 | FR-72 | M | Theme: "From album cover" (accent extracted from cover) or fixed themes (dark, light, + 2–3 presets). |
 | FR-73 | M | Extracted accent must keep text contrast ≥ 4.5:1 (adjust lightness if needed). |

@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-21 by Claude Code (T-010)_
+_Last updated: 2026-12-22 by Claude Code (T-011)_
 
 ## Milestone
 **M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
@@ -14,7 +14,7 @@ _Last updated: 2026-12-21 by Claude Code (T-010)_
 | T-004 | AutoEQ + LRCLIB spike | done |
 | T-005 | APO config-subfolder include spike | done |
 | T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | done |
-| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | todo |
+| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | review |
 | T-012 | `crates/media` from spike, events to UI | todo |
 | T-013 | Now Playing view: cover, meta, controls, progress | todo |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | todo |
@@ -22,7 +22,7 @@ _Last updated: 2026-12-21 by Claude Code (T-010)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-011.
+T-012 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -35,7 +35,9 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
 
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
-- CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI on a release build.
+- CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
+- Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
+- `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
 
 ## Environment notes
 - Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. **UAC is off**: every process is elevated; test non-admin behaviour with `runas /trustlevel:0x20000`.
