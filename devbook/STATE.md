@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-029)_
+_Last updated: 2026-12-22 by Claude Code (T-023)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -24,8 +24,9 @@ _Last updated: 2026-12-22 by Claude Code (T-029)_
 | T-027 | File logging | done |
 | T-026 | Connect the app to Equalizer APO: setup and repair in the EQ tab, restore in Settings | done |
 | T-022 | `crates/settings`: profile storage; commands | done |
-| T-029 | No separate title bar: own window buttons | review |
-| T-023 | EQ view: filter table + response curve (read-only) | todo |
+| T-029 | No separate title bar: own window buttons | done |
+| T-023 | EQ view: filter table + response curve (read-only) | review |
+| T-032 | Manage profiles: create, rename, duplicate, delete; EQ buttons in the player bar and Now Playing; say when the selected profile is not applied | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
 | T-028 | Save app settings (theme, accent) | todo |
 | T-025 | Import/export APO text, Peace preset import | todo |
@@ -33,7 +34,7 @@ _Last updated: 2026-12-22 by Claude Code (T-029)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-029, then T-023 (needs a card).
+M2: review T-023, then T-032 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -52,7 +53,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - The snap layout menu does not open when hovering our maximise button; Win+Z and dragging to an edge do the same (T-029).
 - After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
 - Two running copies of the app overwrite each other's `eq.json`; there is no single-instance check (T-022).
-- The EQ tab still says the EQ starts flat; setup now uses the selected profile (T-022, for T-023).
+- After a start without a valid `eq.json`, the EQ tab shows "Flat" while APO may still play the old `active.txt` (for T-032).
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 

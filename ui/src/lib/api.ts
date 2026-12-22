@@ -136,6 +136,25 @@ export function eqBypass(on: boolean): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_bypass', { on })
 }
 
+export interface EqCurvePoint {
+  /** Hz. */
+  freq: number
+  gain_db: number
+}
+
+/** Mirrors `EqResponse` in `src-tauri/src/eq_profiles.rs`. */
+export interface EqResponse {
+  /** From 20 Hz to 20 kHz, without the preamp. */
+  points: EqCurvePoint[]
+  /** The preamp in effect, automatic or manual. */
+  preamp_db: number
+}
+
+/** The profile does not have to be saved. Rejects with a text if a value is out of range. */
+export function eqResponse(profile: EqProfile): Promise<EqResponse> {
+  return invoke<EqResponse>('eq_response', { profile })
+}
+
 /** A colour for each theme, as `#rrggbb`. */
 export interface Accent {
   dark: string

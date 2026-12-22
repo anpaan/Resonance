@@ -36,7 +36,8 @@ fn main() {
             eq_profiles::eq_save,
             eq_profiles::eq_delete,
             eq_profiles::eq_select,
-            eq_profiles::eq_bypass
+            eq_profiles::eq_bypass,
+            eq_profiles::eq_response
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
