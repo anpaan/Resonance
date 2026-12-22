@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-014)_
+_Last updated: 2026-12-22 by Claude Code (T-020)_
 
 ## Milestone
-**M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
+**M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
 
 ## Task status
 | ID | Title | Status |
@@ -18,12 +18,18 @@ _Last updated: 2026-12-22 by Claude Code (T-014)_
 | T-012 | `crates/media` from spike: snapshot, cover, controls, tests | done |
 | T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | done |
 | T-013 | Now Playing view: cover, meta, controls, progress | done |
-| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | review |
+| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | done |
+| T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | review |
+| T-021 | First-run setup flow (APO detection, Include line, backup/restore, Repair) | todo |
+| T-022 | `crates/settings`: profile storage; commands | todo |
+| T-023 | EQ view: filter table + response curve (read-only) | todo |
+| T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
+| T-025 | Import/export APO text, Peace preset import | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: T-020 (needs a card).
+M2: review T-020, then T-021 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -41,6 +47,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - No logging yet: a release build drops `eprintln!` output (T-015).
+- Auto preamp can be too small when narrow peaks overlap, or for a shelf near 20 Hz; the manual preamp has no limits yet (T-020, decisions in its report).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes
