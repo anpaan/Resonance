@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-015)_
+_Last updated: 2026-12-22 by Claude Code (T-013)_
 
 ## Milestone
 **M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
@@ -16,14 +16,14 @@ _Last updated: 2026-12-22 by Claude Code (T-015)_
 | T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | done |
 | T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | done |
 | T-012 | `crates/media` from spike: snapshot, cover, controls, tests | done |
-| T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | review |
-| T-013 | Now Playing view: cover, meta, controls, progress | todo |
+| T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | done |
+| T-013 | Now Playing view: cover, meta, controls, progress | review |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-013 (needs a card).
+T-014 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -40,6 +40,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
 - `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
 - No logging yet: a release build drops `eprintln!` output (T-015).
+- Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes
 - Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. **UAC is off**: every process is elevated; test non-admin behaviour with `runas /trustlevel:0x20000`.
