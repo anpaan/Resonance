@@ -1,0 +1,14 @@
+[package]
+name = "settings"
+version = "0.1.0"
+description = "What Resonance keeps on disk: the EQ profiles"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+eq = { path = "../eq" }
+serde = { version = "1", features = ["derive"] }
+# Without `float_roundtrip`, a loaded number can differ from the saved one in its last digit.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"

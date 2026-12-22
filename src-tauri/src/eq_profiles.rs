@@ -1,0 +1,436 @@
+//! The EQ profiles: commands, and writing the one in effect to Equalizer APO (FR-24..26).
+//!
+//! Lock order: the profiles first, then `eq_setup::WriteLock`.
+
+use std::{
+    io,
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
+
+use ::eq::EqProfile;
+use serde::Serialize;
+use settings::{EqStore, Error, Problem, NAME_MAX_CHARS};
+use tauri::{AppHandle, Manager};
+
+use crate::eq_setup;
+
+const FAILED: &str = "Could not change the EQ profiles. Try again.";
+
+/// Opened at first use: a command can come before the app's setup hook has run.
+#[derive(Default)]
+pub struct Profiles(Mutex<Option<Open>>);
+
+pub struct Open {
+    store: EqStore,
+    /// Why APO does not have the current text. `None` too while APO is not connected.
+    apply_error: Option<String>,
+}
+
+/// What the UI gets from every command here.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EqProfiles {
+    profiles: Vec<EqProfile>,
+    selected: String,
+    bypass: bool,
+    notice: Option<String>,
+    apply_error: Option<String>,
+}
+
+enum Action {
+    Create { name: String, from: Option<String> },
+    Save(EqProfile),
+    Delete(String),
+    Select(String),
+    Bypass(bool),
+}
+
+impl Open {
+    fn new(store: EqStore) -> Self {
+        if let Some(problem) = store.problem() {
+            log::error!("EQ profiles: {problem}");
+        }
+        Self {
+            store,
+            apply_error: None,
+        }
+    }
+
+    fn view(&self) -> EqProfiles {
+        EqProfiles {
+            profiles: self.store.profiles().to_vec(),
+            selected: self.store.selected().to_owned(),
+            bypass: self.store.bypass(),
+            notice: self.store.problem().map(notice),
+            apply_error: self.apply_error.clone(),
+        }
+    }
+
+    /// The text that APO must have now.
+    pub fn text(&self) -> Result<String, String> {
+        match self.store.selected_profile() {
+            Some(profile) if !self.store.bypass() => ::eq::apo::write(profile).map_err(|error| {
+                log::error!("the EQ profile cannot be written: {error}");
+                format!("The EQ was not applied: {error}.")
+            }),
+            _ => Ok(::eq::apo::BYPASS_TEXT.into()),
+        }
+    }
+
+    /// After `active.txt` was written, or the connection was removed.
+    pub fn clear_apply_error(&mut self) {
+        self.apply_error = None;
+    }
+
+    fn apply(&mut self, write: impl FnOnce(&str) -> Result<(), String>) {
+        self.apply_error = self.text().and_then(|text| write(&text)).err();
+    }
+
+    /// Runs the action, then `write` if the text in effect can have changed.
+    fn run(
+        &mut self,
+        action: Action,
+        write: impl FnOnce(&str) -> Result<(), String>,
+    ) -> Result<EqProfiles, String> {
+        let store = &mut self.store;
+        let active = !store.bypass();
+        let (result, apply) = match action {
+            Action::Create { name, from } => (store.create(&name, from.as_deref()), false),
+            Action::Save(profile) => {
+                let apply = active && profile.id == store.selected();
+                (store.save(profile), apply)
+            }
+            Action::Delete(id) => {
+                let apply = active && id == store.selected();
+                (store.delete(&id), apply)
+            }
+            // Also for the profile that is already selected: a way to try again after an error.
+            Action::Select(id) => (store.select(&id), active),
+            Action::Bypass(on) => (store.set_bypass(on), true),
+        };
+        result.map_err(|error| {
+            log::error!("EQ profiles not changed: {error}");
+            error_text(&error)
+        })?;
+        if apply {
+            self.apply(write);
+        }
+        Ok(self.view())
+    }
+}
+
+/// Locks the profiles and runs `f`. Take `eq_setup::WriteLock` only inside `f`, never before.
+pub fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Open) -> T) -> T {
+    let state = app.state::<Profiles>();
+    // The store replaces its data in one step, so a panic elsewhere leaves it usable.
+    let mut guard: MutexGuard<_> = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+    f(guard.get_or_insert_with(|| Open::new(open_store(app))))
+}
+
+fn open_store(app: &AppHandle) -> EqStore {
+    match data_dir(app) {
+        Ok(dir) => EqStore::open(dir),
+        Err(error) => EqStore::in_memory(Problem::Unreadable(io::Error::other(error))),
+    }
+}
+
+fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    // Lets a developer run the app without touching the real profiles.
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::var_os("RESONANCE_DATA_DIR") {
+        return Ok(dir.into());
+    }
+    app.path().app_data_dir()
+}
+
+/// Brings APO in line with the saved profiles, in the background.
+pub fn start(app: AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || {
+        with(&app, |open| {
+            open.apply(|text| eq_setup::write_active(&app, text));
+        });
+    });
+}
+
+async fn run(app: AppHandle, action: Action) -> Result<EqProfiles, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with(&app, |open| {
+            open.run(action, |text| eq_setup::write_active(&app, text))
+        })
+    })
+    .await
+    .map_err(|_| FAILED.to_string())?
+}
+
+#[tauri::command]
+pub async fn eq_profiles(app: AppHandle) -> Result<EqProfiles, String> {
+    tauri::async_runtime::spawn_blocking(move || with(&app, |open| open.view()))
+        .await
+        .map_err(|_| "Could not read the EQ profiles.".to_string())
+}
+
+#[tauri::command]
+pub async fn eq_create(
+    app: AppHandle,
+    name: String,
+    from: Option<String>,
+) -> Result<EqProfiles, String> {
+    run(app, Action::Create { name, from }).await
+}
+
+#[tauri::command]
+pub async fn eq_save(app: AppHandle, profile: EqProfile) -> Result<EqProfiles, String> {
+    run(app, Action::Save(profile)).await
+}
+
+#[tauri::command]
+pub async fn eq_delete(app: AppHandle, id: String) -> Result<EqProfiles, String> {
+    run(app, Action::Delete(id)).await
+}
+
+#[tauri::command]
+pub async fn eq_select(app: AppHandle, id: String) -> Result<EqProfiles, String> {
+    run(app, Action::Select(id)).await
+}
+
+#[tauri::command]
+pub async fn eq_bypass(app: AppHandle, on: bool) -> Result<EqProfiles, String> {
+    run(app, Action::Bypass(on)).await
+}
+
+fn notice(problem: &Problem) -> String {
+    match problem {
+        Problem::Damaged { renamed_to, .. } => format!(
+            "The file with your EQ profiles was damaged, so Resonance started a new one. \
+             The old file is kept as {renamed_to}."
+        ),
+        Problem::NewerVersion(_) => "Your EQ profiles were saved by a newer version of Resonance. \
+             Update Resonance to use them. Changes made now are lost when you close it."
+            .into(),
+        Problem::Unreadable(_) => "Could not read your saved EQ profiles. \
+             Changes made now are lost when you close Resonance."
+            .into(),
+    }
+}
+
+fn error_text(error: &Error) -> String {
+    match error {
+        Error::NoSuchProfile => "This EQ profile no longer exists.".into(),
+        Error::BadName => format!("The name must have 1 to {NAME_MAX_CHARS} characters."),
+        Error::OutOfRange(error) => format!("Not saved: the {error}."),
+        Error::LastProfile => "The last EQ profile cannot be deleted.".into(),
+        Error::NoIdsLeft => FAILED.into(),
+        Error::Save { .. } => "Could not save the EQ profiles. Nothing was changed.".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use ::apo::ApoConfig;
+    use ::eq::{apo::BYPASS_TEXT, Filter, FilterKind};
+    use serde_json::json;
+
+    use super::*;
+    use crate::eq_setup::{testing::TempApo, write_if_connected};
+
+    /// Profiles and an APO folder, both in one temp folder.
+    struct Fixture {
+        tmp: TempApo,
+        apo: ApoConfig,
+        open: Open,
+    }
+
+    impl Fixture {
+        fn new(name: &str) -> Self {
+            let tmp = TempApo::new(name);
+            Self {
+                apo: ApoConfig::at(tmp.path()),
+                open: Open::new(EqStore::open(tmp.path().join("data"))),
+                tmp,
+            }
+        }
+
+        /// Connected, with a profile "Loud" (id 2) that is not selected.
+        fn connected(name: &str) -> Self {
+            let mut f = Self::new(name);
+            f.apo.setup("old text").unwrap();
+            f.run(create("Loud")).unwrap();
+            f.run(Action::Save(loud(6.0))).unwrap();
+            f
+        }
+
+        fn run(&mut self, action: Action) -> Result<EqProfiles, String> {
+            let apo = &self.apo;
+            self.open
+                .run(action, |text| write_if_connected(Some(apo), text))
+        }
+
+        fn active(&self) -> String {
+            fs::read_to_string(self.tmp.active()).unwrap()
+        }
+    }
+
+    fn create(name: &str) -> Action {
+        Action::Create {
+            name: name.into(),
+            from: None,
+        }
+    }
+
+    fn select(id: &str) -> Action {
+        Action::Select(id.into())
+    }
+
+    fn loud(gain_db: f64) -> EqProfile {
+        EqProfile {
+            id: "2".into(),
+            name: "Loud".into(),
+            preamp_db: -6.0,
+            auto_preamp: false,
+            filters: vec![Filter {
+                enabled: true,
+                kind: FilterKind::Pk,
+                fc: 1000.0,
+                gain_db,
+                q: 1.0,
+            }],
+        }
+    }
+
+    const FLAT_TEXT: &str = "Preamp: 0.0 dB\n";
+    const LOUD_TEXT: &str = "Preamp: -6.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1\n";
+
+    #[test]
+    fn the_state_for_the_ui() {
+        let f = Fixture::new("view");
+        assert_eq!(
+            serde_json::to_value(f.open.view()).unwrap(),
+            json!({
+                "profiles": [{
+                    "id": "1", "name": "Flat", "preamp_db": 0.0, "auto_preamp": true, "filters": []
+                }],
+                "selected": "1",
+                "bypass": false,
+                "notice": null,
+                "apply_error": null,
+            })
+        );
+    }
+
+    #[test]
+    fn only_changes_in_effect_are_written() {
+        let mut f = Fixture::connected("in-effect");
+        // Creating and saving a profile that is not selected wrote nothing.
+        assert_eq!(f.active(), "old text");
+
+        f.run(select("2")).unwrap();
+        assert_eq!(f.active(), LOUD_TEXT);
+        f.run(Action::Save(loud(3.0))).unwrap();
+        assert!(f.active().contains("Gain 3.0 dB"));
+        f.run(Action::Delete("2".into())).unwrap();
+        assert_eq!(f.active(), FLAT_TEXT);
+
+        f.run(create("Other")).unwrap();
+        fs::write(f.tmp.active(), "marker").unwrap();
+        f.run(Action::Delete("3".into())).unwrap();
+        assert_eq!(f.active(), "marker");
+    }
+
+    #[test]
+    fn bypass_wins_until_it_is_off() {
+        let mut f = Fixture::connected("bypass");
+        f.run(select("2")).unwrap();
+        assert!(f.run(Action::Bypass(true)).unwrap().bypass);
+        assert_eq!(f.active(), BYPASS_TEXT);
+
+        fs::write(f.tmp.active(), "marker").unwrap();
+        f.run(Action::Save(loud(3.0))).unwrap();
+        f.run(select("1")).unwrap();
+        f.run(select("2")).unwrap();
+        assert_eq!(f.active(), "marker");
+
+        f.run(Action::Bypass(false)).unwrap();
+        assert!(f.active().contains("Gain 3.0 dB"));
+    }
+
+    #[test]
+    fn start_writes_the_saved_profile() {
+        let mut f = Fixture::connected("start");
+        f.run(select("2")).unwrap();
+        fs::write(f.tmp.active(), "changed while closed").unwrap();
+
+        let mut open = Open::new(EqStore::open(f.tmp.path().join("data")));
+        open.apply(|text| write_if_connected(Some(&f.apo), text));
+        assert_eq!(open.view().apply_error, None);
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_second_eq_does_not_stop_writing() {
+        let mut f = Fixture::connected("other-content");
+        fs::write(
+            f.tmp.config(),
+            "Include: Resonance\\active.txt\r\nInclude: peace.txt\r\n",
+        )
+        .unwrap();
+        f.run(select("2")).unwrap();
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn not_connected_or_not_installed_is_no_error() {
+        let mut f = Fixture::new("not-connected");
+        assert_eq!(f.run(Action::Bypass(true)).unwrap().apply_error, None);
+        assert!(!f.tmp.active().exists());
+        let view = f
+            .open
+            .run(select("1"), |text| write_if_connected(None, text))
+            .unwrap();
+        assert_eq!(view.apply_error, None);
+    }
+
+    #[test]
+    fn a_failed_write_is_reported_but_the_change_is_saved() {
+        let mut f = Fixture::connected("failed-write");
+        // Windows refuses to replace a folder with a file.
+        fs::remove_file(f.tmp.active()).unwrap();
+        fs::create_dir(f.tmp.active()).unwrap();
+        let view = f.run(select("2")).unwrap();
+        assert_eq!(view.selected, "2");
+        assert!(view.apply_error.unwrap().contains("did not allow"));
+        // It stays until a write works.
+        assert!(f.run(create("Other")).unwrap().apply_error.is_some());
+
+        fs::remove_dir(f.tmp.active()).unwrap();
+        assert_eq!(f.run(select("2")).unwrap().apply_error, None);
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_rejected_change_writes_nothing() {
+        let mut f = Fixture::connected("rejected");
+        assert_eq!(
+            f.run(select("9")),
+            Err("This EQ profile no longer exists.".into())
+        );
+        let bad = EqProfile {
+            id: "1".into(),
+            ..loud(31.0)
+        };
+        assert_eq!(
+            f.run(Action::Save(bad)),
+            Err("Not saved: the gain is out of range.".into())
+        );
+        assert_eq!(f.active(), "old text");
+    }
+
+    #[test]
+    fn a_damaged_file_gives_a_notice() {
+        let tmp = TempApo::new("notice");
+        fs::write(tmp.path().join("eq.json"), "{").unwrap();
+        let view = Open::new(EqStore::open(tmp.path())).view();
+        assert!(view.notice.unwrap().contains("eq-damaged-001.json"));
+    }
+}

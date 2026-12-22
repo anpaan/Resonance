@@ -7,7 +7,7 @@ use tauri::{plugin::TauriPlugin, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 /// Our crates; everything else logs warnings and errors only.
-const OWN_CRATES: [&str; 4] = ["resonance", "apo", "eq", "media"];
+const OWN_CRATES: [&str; 5] = ["resonance", "apo", "eq", "media", "settings"];
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     let own_level = if cfg!(debug_assertions) {

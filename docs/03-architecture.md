@@ -50,6 +50,11 @@ resonance/
 - `tauri-plugin-log` writes to `%LOCALAPPDATA%\io.github.anpaan.resonance\logs\Resonance.log` (1 MB per file, 3 old files kept). Never log listening data (titles, artists, …).
 - The panic hook logs only the location, never the message, because a message can quote a title.
 
+### Data folder (crates/settings)
+- `%APPDATA%\io.github.anpaan.resonance\` (Tauri's `app_data_dir()`). Debug builds use the folder in `RESONANCE_DATA_DIR` instead, if it is set.
+- `eq.json`: `{ version: 1, next_id, selected, bypass, profiles }`, written at the first change, atomically. Always at least one profile. Ids come from `next_id` and are never used again.
+- A damaged file is renamed to `eq-damaged-NNN.json` and a new store started. A file with a newer version, or one that cannot be read, is left alone and changes stay in memory.
+
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
 - Session choice: prefer app ids starting with `AppleInc.AppleMusicWin`, else current session.
@@ -64,6 +69,8 @@ resonance/
 - Writer is `crates/apo`: it targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one active line `Include: Resonance\active.txt` (relative path, set at first run). Earlier versions of `config.txt` are kept as `Resonance\config-backup-NNN.txt`. No elevation unless a write is denied.
 - Atomic write: write `active.txt.tmp` → rename.
 - Bypass = write a file with only `Preamp: 0 dB`.
+- `src-tauri/src/eq_profiles.rs` writes the profile in effect at app start and after each change that can alter it, but only while our Include line is in `config.txt`. Setup and repair write it before they change `config.txt`.
+- Lock order: the profiles (`eq_profiles::with`) first, then `eq_setup::WriteLock`.
 
 ### Visualizer (crates/audio-capture)
 - WASAPI shared-mode loopback on the default render device (follow device changes).
@@ -109,7 +116,7 @@ resonance/
 | cmd | `media_get` / `media_control` | → `MediaSnapshot \| null` / `{action: prev\|toggle\|next}` |
 | evt | `media_changed` | `MediaSnapshot \| null` |
 | cmd | `eq_status` `eq_setup` `eq_restore` | → `{state: not_installed\|no_include\|other_content\|ready}`, plus `has_backup` with `no_include` and `active_exists` with `ready`. All writes in APO's folder hold `eq_setup::WriteLock` |
-| cmd | `eq_list` `eq_save` `eq_apply` `eq_delete` `eq_bypass` | profiles |
+| cmd | `eq_profiles` `eq_create` `eq_save` `eq_delete` `eq_select` `eq_bypass` | none / `{name, from?}` / `{profile}` / `{id}` / `{id}` / `{on}` → `{profiles, selected, bypass, notice, apply_error}` |
 | cmd | `eq_response` | `EqProfile` → `[f, dB][]` (or compute in TS port) |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
 | cmd | `autoeq_search` `autoeq_import` | query / result id |

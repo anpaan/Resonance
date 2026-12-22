@@ -32,6 +32,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-022 | `crates/settings`: profile storage; commands |
 | T-023 | EQ view: filter table + response curve (read-only) |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp |
+| T-028 | Save app settings (theme, accent) |
 | T-025 | Import/export APO text, Peace preset import |
 
 ## M3 — AutoEQ

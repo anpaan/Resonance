@@ -6,10 +6,14 @@ use ::apo::{ApoConfig, ConfigState, Error};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+use crate::eq_profiles;
+
 const CHECK_FAILED: &str = "Could not read Equalizer APO's config.";
 const CHANGE_FAILED: &str = "Could not change Equalizer APO's config. Try again.";
 
 /// Held during every write in APO's config folder, `active.txt` included.
+///
+/// Lock order: the profiles (`eq_profiles::with`) first, then this.
 #[derive(Default)]
 pub struct WriteLock(Mutex<()>);
 
@@ -47,7 +51,7 @@ pub async fn eq_status() -> Result<EqStatus, String> {
         .map_err(|_| CHECK_FAILED.to_string())?
 }
 
-/// Sets up or repairs.
+/// Sets up or repairs, with the EQ profile in effect.
 #[tauri::command]
 pub async fn eq_setup(app: AppHandle) -> Result<EqStatus, String> {
     change_locked(app, "setup", set_up).await
@@ -55,14 +59,17 @@ pub async fn eq_setup(app: AppHandle) -> Result<EqStatus, String> {
 
 #[tauri::command]
 pub async fn eq_restore(app: AppHandle) -> Result<EqStatus, String> {
-    change_locked(app, "restore", ApoConfig::restore).await
+    change_locked(app, "restore", |apo, _| apo.restore()).await
 }
 
-fn set_up(apo: &ApoConfig) -> ::apo::Result<()> {
-    apo.setup(::eq::apo::BYPASS_TEXT)
+/// `setup` keeps an existing `active.txt`, which can be old, so it is written first.
+fn set_up(apo: &ApoConfig, text: &str) -> ::apo::Result<()> {
+    apo.write_active(text)?;
+    apo.setup(text)
 }
 
-type Change = fn(&ApoConfig) -> ::apo::Result<()>;
+/// Gets the text of the EQ profile in effect.
+type Change = fn(&ApoConfig, &str) -> ::apo::Result<()>;
 
 async fn change_locked(
     app: AppHandle,
@@ -70,13 +77,40 @@ async fn change_locked(
     action: Change,
 ) -> Result<EqStatus, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let lock = app.state::<WriteLock>();
-        // The lock guards no data, so a panic elsewhere does not matter.
-        let _guard = lock.0.lock().unwrap_or_else(PoisonError::into_inner);
-        change(find()?.as_ref(), name, action)
+        eq_profiles::with(&app, |profiles| {
+            let text = profiles.text()?;
+            let status = locked(&app, || change(find()?.as_ref(), name, action, &text))?;
+            profiles.clear_apply_error();
+            Ok(status)
+        })
     })
     .await
     .map_err(|_| CHANGE_FAILED.to_string())?
+}
+
+fn locked<T>(app: &AppHandle, write: impl FnOnce() -> T) -> T {
+    let lock = app.state::<WriteLock>();
+    // The lock guards no data, so a panic elsewhere does not matter.
+    let _guard = lock.0.lock().unwrap_or_else(PoisonError::into_inner);
+    write()
+}
+
+/// Writes `active.txt` if APO uses it. Call it with the profiles locked.
+pub fn write_active(app: &AppHandle, text: &str) -> Result<(), String> {
+    locked(app, || write_if_connected(find()?.as_ref(), text))
+}
+
+/// Not connected or not installed is no error: setup writes the text later.
+pub fn write_if_connected(apo: Option<&ApoConfig>, text: &str) -> Result<(), String> {
+    let Some(apo) = apo else { return Ok(()) };
+    let status = apo.status().map_err(|error| check_failed(&error))?;
+    if matches!(status.config, ConfigState::NoInclude { .. }) {
+        return Ok(());
+    }
+    apo.write_active(text).map_err(|error| {
+        log::error!("writing the EQ to Equalizer APO failed: {error}");
+        apply_error(&error).to_string()
+    })
 }
 
 /// APO's config folder, `None` if APO is not installed.
@@ -100,9 +134,14 @@ fn check(apo: Option<&ApoConfig>) -> Result<EqStatus, String> {
     }
 }
 
-fn change(apo: Option<&ApoConfig>, name: &str, action: Change) -> Result<EqStatus, String> {
+fn change(
+    apo: Option<&ApoConfig>,
+    name: &str,
+    action: Change,
+    text: &str,
+) -> Result<EqStatus, String> {
     if let Some(apo) = apo {
-        action(apo).map_err(|error| {
+        action(apo, text).map_err(|error| {
             log::error!("Equalizer APO {name} failed: {error}");
             change_error(&error).to_string()
         })?;
@@ -126,6 +165,13 @@ fn check_error(error: &Error) -> &'static str {
     }
 }
 
+fn apply_error(error: &Error) -> &'static str {
+    match error {
+        Error::AccessDenied { .. } => "Windows did not allow writing the EQ to Equalizer APO.",
+        _ => "Could not write the EQ to Equalizer APO.",
+    }
+}
+
 /// `config.txt` is replaced last, so after any of these it is unchanged.
 fn change_error(error: &Error) -> &'static str {
     match error {
@@ -139,32 +185,36 @@ fn change_error(error: &Error) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod testing {
     use std::{
-        env, fs, io,
+        env, fs,
         path::{Path, PathBuf},
         process,
     };
 
-    use serde_json::json;
-
-    use super::*;
-
-    const PEACE: &str = "Include: peace.txt\r\n";
+    pub const PEACE: &str = "Include: peace.txt\r\n";
 
     /// A temp folder in place of APO's config folder, removed on drop.
-    struct TempApo(PathBuf);
+    pub struct TempApo(PathBuf);
 
     impl TempApo {
-        fn new(name: &str) -> Self {
+        pub fn new(name: &str) -> Self {
             let dir = env::temp_dir().join(format!("resonance-eq-setup-{}-{name}", process::id()));
             fs::create_dir(&dir).unwrap();
             fs::write(dir.join("config.txt"), PEACE).unwrap();
             Self(dir)
         }
 
-        fn path(&self) -> &Path {
+        pub fn path(&self) -> &Path {
             &self.0
+        }
+
+        pub fn config(&self) -> PathBuf {
+            self.0.join("config.txt")
+        }
+
+        pub fn active(&self) -> PathBuf {
+            self.0.join(r"Resonance\active.txt")
         }
     }
 
@@ -172,6 +222,28 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, io, path::PathBuf};
+
+    use serde_json::json;
+
+    use super::{
+        testing::{TempApo, PEACE},
+        *,
+    };
+
+    const TEXT: &str = "Preamp: -6.0 dB\n";
+
+    fn setup(apo: &ApoConfig, text: &str) -> Result<EqStatus, String> {
+        change(Some(apo), "setup", set_up, text)
+    }
+
+    fn restore(apo: &ApoConfig) -> Result<EqStatus, String> {
+        change(Some(apo), "restore", |apo, _| apo.restore(), TEXT)
     }
 
     #[test]
@@ -212,13 +284,16 @@ mod tests {
     #[test]
     fn without_apo_nothing_is_done() {
         assert_eq!(check(None), Ok(EqStatus::NotInstalled));
-        assert_eq!(change(None, "setup", set_up), Ok(EqStatus::NotInstalled));
+        assert_eq!(
+            change(None, "setup", set_up, TEXT),
+            Ok(EqStatus::NotInstalled)
+        );
     }
 
     #[test]
     fn changes_return_the_new_status() {
         let tmp = TempApo::new("changes");
-        let config = tmp.path().join("config.txt");
+        let config = tmp.config();
         let apo = ApoConfig::at(tmp.path());
         let ready = Ok(EqStatus::Ready {
             active_exists: true,
@@ -226,30 +301,32 @@ mod tests {
         let not_connected = |has_backup| Ok(EqStatus::NoInclude { has_backup });
         assert_eq!(check(Some(&apo)), not_connected(false));
 
-        assert_eq!(change(Some(&apo), "setup", set_up), ready);
-        let active = fs::read_to_string(tmp.path().join(r"Resonance\active.txt")).unwrap();
-        assert_eq!(active, ::eq::apo::BYPASS_TEXT);
+        assert_eq!(setup(&apo, TEXT), ready);
+        let active = || fs::read_to_string(tmp.active()).unwrap();
+        assert_eq!(active(), TEXT);
 
         // Peace takes over.
         fs::write(&config, PEACE).unwrap();
         assert_eq!(check(Some(&apo)), not_connected(true));
         assert_eq!(
-            change(Some(&apo), "restore", ApoConfig::restore),
+            restore(&apo),
             Err(change_error(&Error::NotIncluded).to_string())
         );
 
-        assert_eq!(change(Some(&apo), "setup", set_up), ready);
-        assert_eq!(
-            change(Some(&apo), "restore", ApoConfig::restore),
-            not_connected(true)
-        );
+        // The profile was changed meanwhile, which is not written while not connected.
+        let changed = "Preamp: -3.0 dB\n";
+        write_if_connected(Some(&apo), changed).unwrap();
+        assert_eq!(active(), TEXT);
+        assert_eq!(setup(&apo, changed), ready);
+        assert_eq!(active(), changed);
+        assert_eq!(restore(&apo), not_connected(true));
         assert_eq!(fs::read_to_string(&config).unwrap(), PEACE);
     }
 
     #[test]
     fn a_failed_check_is_an_error_not_a_missing_apo() {
         let tmp = TempApo::new("failed-check");
-        let config = tmp.path().join("config.txt");
+        let config = tmp.config();
         fs::remove_file(&config).unwrap();
         // Windows denies reading a folder as a file.
         fs::create_dir(&config).unwrap();
@@ -275,6 +352,8 @@ mod tests {
             "Windows did not allow the change. Nothing was changed."
         );
         assert_eq!(change_error(&io), CHANGE_FAILED);
+        assert!(apply_error(&denied).contains("did not allow writing"));
+        assert!(apply_error(&io).starts_with("Could not write"));
         assert!(change_error(&Error::NotIncluded).contains("Another app"));
         assert!(change_error(&Error::NoBackup).contains("no previous config"));
 
