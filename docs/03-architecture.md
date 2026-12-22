@@ -69,7 +69,7 @@ resonance/
 - Writer is `crates/apo`: it targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one active line `Include: Resonance\active.txt` (relative path, set at first run). Earlier versions of `config.txt` are kept as `Resonance\config-backup-NNN.txt`. No elevation unless a write is denied.
 - Atomic write: write `active.txt.tmp` → rename.
 - Bypass = write a file with only `Preamp: 0 dB`.
-- `src-tauri/src/eq_profiles.rs` writes the profile in effect at app start and after each change that can alter it, but only while our Include line is in `config.txt`. Setup and repair write it before they change `config.txt`.
+- `src-tauri/src/eq_profiles.rs` writes the profile in effect at app start and after each change that can alter it, but only while our Include line is in `config.txt`. The start writes only when the profiles were loaded from a valid `eq.json`; without one (missing, damaged, newer, unreadable) it leaves `active.txt` alone, because the new "Flat" profile would remove the old preamp and the sound could get louder. Setup and repair write it before they change `config.txt`.
 - Lock order: the profiles (`eq_profiles::with`) first, then `eq_setup::WriteLock`.
 
 ### Visualizer (crates/audio-capture)

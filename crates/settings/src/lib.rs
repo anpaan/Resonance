@@ -148,6 +148,7 @@ pub struct EqStore {
     /// `None` keeps the changes in memory only.
     dir: Option<PathBuf>,
     problem: Option<Problem>,
+    loaded_from_file: bool,
 }
 
 impl EqStore {
@@ -162,6 +163,7 @@ impl EqStore {
                     data: Data::new(),
                     dir: Some(dir),
                     problem: None,
+                    loaded_from_file: false,
                 }
             }
             Err(e) => return Self::in_memory(Problem::Unreadable(e)),
@@ -171,6 +173,7 @@ impl EqStore {
                 data,
                 dir: Some(dir),
                 problem: None,
+                loaded_from_file: true,
             },
             Ok(Loaded::Newer(version)) => Self::in_memory(Problem::NewerVersion(version)),
             Err(cause) => match set_aside(&dir) {
@@ -178,6 +181,7 @@ impl EqStore {
                     data: Data::new(),
                     dir: Some(dir),
                     problem: Some(Problem::Damaged { cause, renamed_to }),
+                    loaded_from_file: false,
                 },
                 Err(e) => Self::in_memory(Problem::Unreadable(e)),
             },
@@ -190,11 +194,17 @@ impl EqStore {
             data: Data::new(),
             dir: None,
             problem: Some(problem),
+            loaded_from_file: false,
         }
     }
 
     pub fn problem(&self) -> Option<&Problem> {
         self.problem.as_ref()
+    }
+
+    /// False if `open` found no valid `eq.json`. Later saves do not change it.
+    pub fn loaded_from_file(&self) -> bool {
+        self.loaded_from_file
     }
 
     pub fn profiles(&self) -> &[EqProfile] {
@@ -493,6 +503,7 @@ mod tests {
         let tmp = TempDir::new();
         let store = tmp.open();
         assert!(store.problem().is_none());
+        assert!(!store.loaded_from_file());
         assert!(!store.bypass());
         assert_eq!(store.profiles().len(), 1);
         let flat = store.selected_profile().unwrap();
@@ -529,6 +540,7 @@ mod tests {
 
         let loaded = tmp.open();
         assert!(loaded.problem().is_none());
+        assert!(loaded.loaded_from_file() && !store.loaded_from_file());
         assert_eq!(loaded.data, store.data);
         assert_eq!(tmp.names(), [FILE]);
     }

@@ -86,6 +86,14 @@ impl Open {
         self.apply_error = self.text().and_then(|text| write(&text)).err();
     }
 
+    /// Only with saved profiles: else `Flat` would replace the EQ that APO still has, and
+    /// without its preamp the sound can get louder.
+    fn apply_at_start(&mut self, write: impl FnOnce(&str) -> Result<(), String>) {
+        if self.store.loaded_from_file() {
+            self.apply(write);
+        }
+    }
+
     /// Runs the action, then `write` if the text in effect can have changed.
     fn run(
         &mut self,
@@ -143,11 +151,11 @@ fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     app.path().app_data_dir()
 }
 
-/// Brings APO in line with the saved profiles, in the background.
+/// Brings APO in line with the saved profiles, if there are any, in the background.
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn_blocking(move || {
         with(&app, |open| {
-            open.apply(|text| eq_setup::write_active(&app, text));
+            open.apply_at_start(|text| eq_setup::write_active(&app, text));
         });
     });
 }
@@ -267,6 +275,18 @@ mod tests {
                 .run(action, |text| write_if_connected(Some(apo), text))
         }
 
+        /// Starts the app again.
+        fn start(&mut self) {
+            self.open = Open::new(EqStore::open(self.tmp.path().join("data")));
+            let apo = &self.apo;
+            self.open
+                .apply_at_start(|text| write_if_connected(Some(apo), text));
+        }
+
+        fn eq_json(&self) -> PathBuf {
+            self.tmp.path().join(r"data\eq.json")
+        }
+
         fn active(&self) -> String {
             fs::read_to_string(self.tmp.active()).unwrap()
         }
@@ -361,10 +381,51 @@ mod tests {
         f.run(select("2")).unwrap();
         fs::write(f.tmp.active(), "changed while closed").unwrap();
 
-        let mut open = Open::new(EqStore::open(f.tmp.path().join("data")));
-        open.apply(|text| write_if_connected(Some(&f.apo), text));
-        assert_eq!(open.view().apply_error, None);
+        f.start();
+        assert_eq!(f.open.view().apply_error, None);
         assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_first_start_leaves_active_txt_alone() {
+        let mut f = Fixture::new("first-start");
+        f.apo.setup("old text").unwrap();
+        f.start();
+        assert!(!f.open.store.loaded_from_file());
+        assert_eq!(f.active(), "old text");
+    }
+
+    #[test]
+    fn starts_after_a_damaged_file_leave_active_txt_alone() {
+        let mut f = Fixture::connected("start-damaged");
+        fs::write(f.eq_json(), "{").unwrap();
+        f.start();
+        assert!(f.open.view().notice.is_some());
+        assert_eq!(f.active(), "old text");
+
+        // The damaged file was renamed, so now there is none.
+        f.start();
+        assert_eq!(f.open.view().notice, None);
+        assert_eq!(f.active(), "old text");
+
+        f.run(select("1")).unwrap();
+        assert_eq!(f.active(), FLAT_TEXT);
+    }
+
+    #[test]
+    fn a_start_with_a_newer_or_unreadable_file_leaves_active_txt_alone() {
+        let mut f = Fixture::connected("start-in-memory");
+        fs::write(f.eq_json(), r#"{ "version": 2 }"#).unwrap();
+        f.start();
+        assert!(f.open.view().notice.unwrap().contains("newer version"));
+        assert_eq!(f.active(), "old text");
+
+        fs::remove_file(f.eq_json()).unwrap();
+        // Windows denies reading a folder as a file.
+        fs::create_dir(f.eq_json()).unwrap();
+        f.start();
+        assert!(f.open.view().notice.unwrap().contains("Could not read"));
+        assert_eq!(f.active(), "old text");
     }
 
     #[test]
