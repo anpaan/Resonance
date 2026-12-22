@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-021)_
+_Last updated: 2026-12-22 by Claude Code (T-027)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -20,8 +20,9 @@ _Last updated: 2026-12-22 by Claude Code (T-021)_
 | T-013 | Now Playing view: cover, meta, controls, progress | done |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | done |
 | T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | done |
-| T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | review |
-| T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings, file logging; test with UAC on | todo |
+| T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | done |
+| T-027 | File logging | review |
+| T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings; test with UAC on | todo |
 | T-022 | `crates/settings`: profile storage; commands | todo |
 | T-023 | EQ view: filter table + response curve (read-only) | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
@@ -30,7 +31,7 @@ _Last updated: 2026-12-22 by Claude Code (T-021)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-021, then T-026 (needs a card).
+M2: review T-027, then T-026 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -47,7 +48,6 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
 - `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
-- No logging yet: a release build drops `eprintln!` output (T-015).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes

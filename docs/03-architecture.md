@@ -46,6 +46,9 @@ resonance/
 
 ## Key designs
 
+### Logging
+- `tauri-plugin-log` writes to `%LOCALAPPDATA%\io.github.anpaan.resonance\logs\Resonance.log` (1 MB per file, 3 old files kept). Never log listening data (titles, artists, …).
+
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
 - Session choice: prefer app ids starting with `AppleInc.AppleMusicWin`, else current session.

@@ -20,4 +20,4 @@ System-wide EQ on Windows needs an APO. Writing our own is out of scope. Peace c
 - − `%APPDATA%` does not work: APO does not watch it and cannot read it by default (T-003).
 - − Depends on APO being installed per device. App must detect and explain.
 - − Bypass, or a missing `active.txt`, removes the preamp, so sound can get louder.
-- − Not yet tested with UAC on or a real standard user; T-021 must do this.
+- − Not yet tested with UAC on or a real standard user; T-026 must do this.

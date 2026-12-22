@@ -20,13 +20,13 @@ pub fn start(app: AppHandle) {
             // cover until the handle that serves it is in place.
             events.state::<Media>().0.wait();
             if let Err(error) = events.emit("media_changed", snapshot) {
-                eprintln!("could not send media_changed: {error}");
+                log::error!("could not send media_changed: {error}");
             }
         });
         match started {
             // Set only here, so it cannot be taken.
             Ok(handle) => drop(app.state::<Media>().0.set(handle)),
-            Err(error) => eprintln!("media unavailable: {error}"),
+            Err(error) => log::error!("media unavailable: {error}"),
         }
     });
 }
