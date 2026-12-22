@@ -128,10 +128,6 @@ export function formatFreq(value: number): string {
   return `${hz(value)} Hz`
 }
 
-export function formatGain(filter: EqFilter): string {
-  return hasGain(filter) ? formatDb(filter.gain_db) : '–'
-}
-
 export function dbTickLabel(value: number): string {
   return whole(value)
 }
