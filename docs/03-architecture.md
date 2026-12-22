@@ -33,6 +33,7 @@ resonance/
 │   ├── media/                 # SMTC (windows crate), MediaSnapshot, controls
 │   ├── audio-capture/         # WASAPI loopback, FFT (rustfft), band mapping, smoothing
 │   ├── eq/                    # EqProfile, Filter, biquad magnitude, APO text read/write
+│   ├── apo/                   # Equalizer APO config folder: detect, setup, restore, active.txt
 │   ├── autoeq/                # index fetch/cache, search (fuzzy), ParametricEQ.txt parse
 │   ├── lyrics/                # LRCLIB client, LRC parser, cache
 │   ├── devices/               # default render device + change notifications (IMMNotificationClient)
@@ -56,7 +57,7 @@ resonance/
 - `Filter { enabled, kind: Pk|Lsc|Hsc|Lp|Hp, fc, gain_db, q }`, `EqProfile { id, name, preamp_db, auto_preamp, filters }`.
 - Response curve: RBJ cookbook biquads, magnitude evaluated at ~512 log-spaced points, 48 kHz reference. The same biquads drive the UI curve and the auto preamp; the auto preamp searches 1 Hz–24 kHz and refines each peak. Auto preamp rounds away from zero to 0.1 dB. Manual preamp: −60…+12 dB.
 - Output text (APO syntax): `Preamp: -6.3 dB` / `Filter 1: ON PK Fc 105 Hz Gain 3.0 dB Q 0.71`. LP/HP are written as `LPQ`/`HPQ`; frequencies never have three decimals (APO reads them as thousands).
-- Writer targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one line `Include: Resonance\active.txt` (relative path, set at first run). No elevation unless a write is denied.
+- Writer is `crates/apo`: it targets `<ConfigPath>\Resonance\active.txt` (`ConfigPath` read from the registry); APO's `config.txt` has one active line `Include: Resonance\active.txt` (relative path, set at first run). Earlier versions of `config.txt` are kept as `Resonance\config-backup-NNN.txt`. No elevation unless a write is denied.
 - Atomic write: write `active.txt.tmp` → rename.
 - Bypass = write a file with only `Preamp: 0 dB`.
 

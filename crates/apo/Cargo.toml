@@ -1,0 +1,16 @@
+[package]
+name = "apo"
+version = "0.1.0"
+description = "Equalizer APO's config folder: detect, set up, restore, write the active EQ"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+# 0.6 shares its dependencies with `windows` 0.62.
+windows-registry = "0.6"
+
+[dev-dependencies]
+serde_json = "1"
