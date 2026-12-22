@@ -47,10 +47,10 @@ resonance/
 
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
-- Session choice: prefer `SourceAppUserModelId` containing `AppleMusic` (exact id to confirm in spike T-001), else current session.
+- Session choice: prefer app ids starting with `AppleInc.AppleMusicWin`, else current session.
 - Thumbnail: `IRandomAccessStreamReference` → bytes → cache by hash; send to UI as a `asset`/data URL.
-- Timeline: SMTC position is a snapshot (+ `LastUpdatedTime`); UI extrapolates position locally while playing.
-- `MediaSnapshot { app_id, title, artist, album, duration_ms, position_ms, position_ts, playing, cover_hash }`.
+- Timeline: SMTC position is a snapshot (+ `LastUpdatedTime`); UI extrapolates position locally only while `position_moving`.
+- `MediaSnapshot { app_id, title, artist, album, raw_artist, raw_album, duration_ms?, position_ms, position_ts, position_moving, playing, can_prev, can_toggle, can_next, cover_hash? }`.
 
 ### EQ (crates/eq) — see ADR-002
 - `Filter { enabled, kind: Pk|Lsc|Hsc|Lp|Hp, fc, gain_db, q }`, `EqProfile { id, name, preamp_db, auto_preamp, filters }`.

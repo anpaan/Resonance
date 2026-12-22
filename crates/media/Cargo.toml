@@ -1,0 +1,19 @@
+[package]
+name = "media"
+version = "0.1.0"
+description = "Now-playing info and playback control through Windows SMTC"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Control",
+    "Storage_Streams",
+] }
+# `windows` returns async operations as windows_future types but does not re-export them.
+windows-future = "0.3"

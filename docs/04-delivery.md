@@ -17,7 +17,8 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 |---|---|
 | T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) |
 | T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes |
-| T-012 | `crates/media` from spike, events to UI |
+| T-012 | `crates/media` from spike: snapshot, cover, controls, tests |
+| T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) |
 | T-013 | Now Playing view: cover, meta, controls, progress |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) |
 

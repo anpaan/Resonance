@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-011)_
+_Last updated: 2026-12-22 by Claude Code (T-012)_
 
 ## Milestone
 **M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
@@ -14,21 +14,22 @@ _Last updated: 2026-12-22 by Claude Code (T-011)_
 | T-004 | AutoEQ + LRCLIB spike | done |
 | T-005 | APO config-subfolder include spike | done |
 | T-010 | Tauri 2 + Svelte scaffold, workspace, CI (fmt, clippy, test, build) | done |
-| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | review |
-| T-012 | `crates/media` from spike, events to UI | todo |
+| T-011 | Theme tokens + app shell: tabs, window chrome, dark/light fixed themes | done |
+| T-012 | `crates/media` from spike: snapshot, cover, controls, tests | review |
+| T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | todo |
 | T-013 | Now Playing view: cover, meta, controls, progress | todo |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-T-012 (needs a card).
+T-015 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
 
 ## Known issues / open questions
-- Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18); port the SMTC spike's 0.61 code in T-012.
+- Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18).
 - Asymmetric FFT window is simulated only; verify in T-040.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
