@@ -6,7 +6,8 @@
   const tabs: Tab[] = ['now-playing', 'visualizer', 'eq', 'settings']
 </script>
 
-<nav aria-label="Main">
+<!-- Its empty part moves the window; the buttons do not (FR-78). -->
+<nav aria-label="Main" data-tauri-drag-region>
   {#each tabs as tab (tab)}
     <button
       type="button"

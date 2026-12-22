@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-022)_
+_Last updated: 2026-12-22 by Claude Code (T-029)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -23,7 +23,8 @@ _Last updated: 2026-12-22 by Claude Code (T-022)_
 | T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | done |
 | T-027 | File logging | done |
 | T-026 | Connect the app to Equalizer APO: setup and repair in the EQ tab, restore in Settings | done |
-| T-022 | `crates/settings`: profile storage; commands | review |
+| T-022 | `crates/settings`: profile storage; commands | done |
+| T-029 | No separate title bar: own window buttons | review |
 | T-023 | EQ view: filter table + response curve (read-only) | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
 | T-028 | Save app settings (theme, accent) | todo |
@@ -32,7 +33,7 @@ _Last updated: 2026-12-22 by Claude Code (T-022)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-022, then T-023 (needs a card).
+M2: review T-029, then T-023 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -48,7 +49,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Tauri panics by itself when creating the window fails, so the log then has only a location in Tauri's code (T-026).
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
-- Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
+- The snap layout menu does not open when hovering our maximise button; Win+Z and dragging to an edge do the same (T-029).
 - After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
 - Two running copies of the app overwrite each other's `eq.json`; there is no single-instance check (T-022).
 - The EQ tab still says the EQ starts flat; setup now uses the selected profile (T-022, for T-023).

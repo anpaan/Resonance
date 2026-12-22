@@ -30,6 +30,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-027 | File logging |
 | T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings; test with UAC on |
 | T-022 | `crates/settings`: profile storage; commands |
+| T-029 | No separate title bar: window buttons on the app's own background (FR-78) |
 | T-023 | EQ view: filter table + response curve (read-only) |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp |
 | T-028 | Save app settings (theme, accent) |
