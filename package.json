@@ -5,6 +5,7 @@
   "scripts": {
     "tauri": "tauri",
     "lint": "pnpm --filter ui check",
+    "test:ui": "node --test \"ui/src/**/*.test.ts\"",
     "build:ui": "pnpm --filter ui build"
   },
   "devDependencies": {

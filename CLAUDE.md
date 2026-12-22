@@ -21,6 +21,7 @@ If blocked or a decision is needed: stop, write the question in the report under
 - Frontend dev: `pnpm tauri dev`
 - Build: `pnpm tauri build`
 - Rust tests: `cargo test --workspace`
+- UI tests: `pnpm test:ui`
 - Lint: `cargo clippy --workspace -- -D warnings`, `cargo fmt --all`, `pnpm lint`
 - Spikes live in `spikes/<name>/` (standalone cargo bins, not in the workspace).
 
