@@ -3,15 +3,17 @@
 
 mod accent;
 mod commands;
+mod eq_setup;
 mod logging;
 mod media;
 
 fn main() {
     logging::log_panics();
-    tauri::Builder::default()
+    let result = tauri::Builder::default()
         // First, so the other parts can log.
         .plugin(logging::plugin())
         .manage(media::Media::default())
+        .manage(eq_setup::WriteLock::default())
         .register_uri_scheme_protocol("cover", media::cover_protocol)
         .setup(|app| {
             log::info!("Resonance {} started", app.package_info().version);
@@ -22,8 +24,14 @@ fn main() {
             commands::app_info,
             media::media_get,
             media::media_control,
-            media::cover_accent
+            media::cover_accent,
+            eq_setup::eq_status,
+            eq_setup::eq_setup,
+            eq_setup::eq_restore
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Resonance");
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        log::error!("could not run Resonance: {error}");
+        std::process::exit(1);
+    }
 }

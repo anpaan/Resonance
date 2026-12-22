@@ -48,6 +48,29 @@ export function onMediaChanged(
   return listen<MediaSnapshot | null>('media_changed', (event) => handler(event.payload))
 }
 
+/** Mirrors `EqStatus` in `src-tauri/src/eq_setup.rs`. */
+export type EqStatus =
+  | { state: 'not_installed' }
+  | { state: 'no_include'; has_backup: boolean }
+  | { state: 'other_content' }
+  | { state: 'ready'; active_exists: boolean }
+
+// These three return the current status and reject with a text for the user.
+
+export function eqStatus(): Promise<EqStatus> {
+  return invoke<EqStatus>('eq_status')
+}
+
+/** Connects to Equalizer APO, or repairs the connection. */
+export function eqSetup(): Promise<EqStatus> {
+  return invoke<EqStatus>('eq_setup')
+}
+
+/** Puts back the config from before the setup. */
+export function eqRestore(): Promise<EqStatus> {
+  return invoke<EqStatus>('eq_restore')
+}
+
 /** A colour for each theme, as `#rrggbb`. */
 export interface Accent {
   dark: string

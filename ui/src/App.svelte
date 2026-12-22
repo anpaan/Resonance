@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import { refreshEq } from './lib/eq.svelte'
   import { media, startMedia } from './lib/media.svelte'
   import NavRail from './lib/NavRail.svelte'
   import PlayerBar from './lib/PlayerBar.svelte'
   import { tabLabels, type Tab } from './lib/tabs'
   import { followCover } from './lib/theme.svelte'
+  import Eq from './routes/Eq.svelte'
   import NowPlaying from './routes/NowPlaying.svelte'
   import Settings from './routes/Settings.svelte'
 
@@ -13,6 +15,7 @@
   onMount(() => {
     // Without media the app carries on, showing nothing playing (NFR-4).
     startMedia().catch((error) => console.error('media unavailable', error))
+    void refreshEq()
   })
 
   // Derived, so that other changes to the track do not ask for the accent again.
@@ -22,12 +25,14 @@
     untrack(() => void followCover(hash))
   })
 
-  // Placeholders until the views get their own files (T-023, T-041).
-  const emptyText: Record<Exclude<Tab, 'now-playing' | 'settings'>, string> = {
+  // Placeholders until the view gets its own file (T-041).
+  const emptyText: Record<Exclude<Tab, 'now-playing' | 'eq' | 'settings'>, string> = {
     visualizer: 'The spectrum will appear here.',
-    eq: 'Equalizer controls will appear here.',
   }
 </script>
+
+<!-- The user may have used Peace meanwhile. -->
+<svelte:window onfocus={() => void refreshEq()} />
 
 <div class="shell">
   <NavRail active={tab} onselect={(next) => (tab = next)} />
@@ -35,6 +40,8 @@
     <main class={{ tinted: tab === 'now-playing' }}>
       {#if tab === 'now-playing'}
         <NowPlaying />
+      {:else if tab === 'eq'}
+        <Eq />
       {:else if tab === 'settings'}
         <Settings />
       {:else}
@@ -75,6 +82,20 @@
   main :global(h1) {
     margin: 0 0 16px;
     font-size: 1.7rem;
+  }
+
+  main :global(button.action) {
+    min-height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--raised);
+    cursor: pointer;
+  }
+
+  main :global(button.action:disabled) {
+    opacity: 0.4;
+    cursor: default;
   }
 
   .empty {

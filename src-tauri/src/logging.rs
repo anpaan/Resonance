@@ -32,14 +32,15 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     builder.build()
 }
 
-/// Puts panics in the log, then runs the hook that was there before.
+/// Puts the location of panics in the log, then runs the hook that was there before.
+///
+/// Never the message: it can quote listening data, such as a title.
 pub fn log_panics() {
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
-        let message = info.payload_as_str().unwrap_or("no message");
         match info.location() {
-            Some(location) => log::error!("panic at {location}: {message}"),
-            None => log::error!("panic: {message}"),
+            Some(location) => log::error!("panic at {location}"),
+            None => log::error!("panic at an unknown location"),
         }
         previous(info);
     }));
