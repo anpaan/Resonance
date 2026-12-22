@@ -33,7 +33,7 @@ export async function setTheme(next: Theme): Promise<void> {
   current = next
   document.documentElement.dataset.theme = next
   applyAccent()
-  // The native title bar follows the app theme.
+  // There is no title bar, but native menus and the window shadow follow the app theme.
   await getCurrentWindow().setTheme(next)
 }
 

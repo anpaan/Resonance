@@ -6,6 +6,7 @@
   import PlayerBar from './lib/PlayerBar.svelte'
   import { tabLabels, type Tab } from './lib/tabs'
   import { followCover } from './lib/theme.svelte'
+  import WindowButtons from './lib/WindowButtons.svelte'
   import Eq from './routes/Eq.svelte'
   import NowPlaying from './routes/NowPlaying.svelte'
   import Settings from './routes/Settings.svelte'
@@ -36,8 +37,11 @@
 
 <div class="shell">
   <NavRail active={tab} onselect={(next) => (tab = next)} />
-  <div class="column">
-    <main class={{ tinted: tab === 'now-playing' }}>
+  <div class={['column', { tinted: tab === 'now-playing' }]}>
+    <div class="strip" data-tauri-drag-region>
+      <WindowButtons />
+    </div>
+    <main>
       {#if tab === 'now-playing'}
         <NowPlaying />
       {:else if tab === 'eq'}
@@ -68,11 +72,20 @@
     flex-direction: column;
   }
 
+  /* Stands in for the title bar. No colour of its own: the view's background shows. */
+  .strip {
+    height: 40px;
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+  }
+
   main {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 24px 32px;
+    /* The strip gives most of the top space; 4px keeps a focus ring from being cut. */
+    padding: 4px 32px 24px;
   }
 
   .tinted {

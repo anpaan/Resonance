@@ -1,7 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window. May set its own theme so the title bar follows the app, and listen to events; app commands need no permission.",
+  "description": "Main window. May set its own theme, run its own window buttons and drag areas, and listen to events; app commands need no permission.",
   "windows": ["main"],
-  "permissions": ["core:window:allow-set-theme", "core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:window:allow-set-theme",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }

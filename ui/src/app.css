@@ -24,6 +24,10 @@
   /* More than 10% takes text or accent below 4.5:1 in the light theme. */
   --accent-soft: color-mix(in oklab, var(--accent) 10%, var(--bg));
 
+  /* The close button under the pointer: Windows' own red, the same in both themes. */
+  --close: #c42b1c;
+  --on-close: #ffffff;
+
   --radius: 10px;
   --radius-lg: 12px;
 

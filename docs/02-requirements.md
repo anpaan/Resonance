@@ -74,6 +74,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could (later).
 | FR-75 | S | Tray icon (show/hide, bypass EQ, quit); start with Windows (optional). |
 | FR-76 | C | Global hotkeys (bypass EQ, next profile, mini mode). |
 | FR-77 | M | First-run setup: detect APO, set up the Include file (ADR-002), explain what happens. |
+| FR-78 | S | No separate title bar: the app background reaches the top edge, with its own window buttons. |
 
 ## Non-functional
 | ID | Requirement |
