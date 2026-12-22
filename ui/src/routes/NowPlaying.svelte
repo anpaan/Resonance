@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Cover from '../lib/Cover.svelte'
+  import EqButton from '../lib/EqButton.svelte'
   import { media } from '../lib/media.svelte'
   import { formatTime, shownPosition, type Shown } from '../lib/position'
+  import { profiles } from '../lib/profiles.svelte'
   import TrackControls from '../lib/TrackControls.svelte'
 
   const REFRESH_MS = 250
@@ -17,6 +19,7 @@
   ].map(({ label, hz }) => ({ label, at: (Math.log10(hz / 20) / 3) * 100 }))
 
   const now = $derived(media.current)
+  const error = $derived(media.error || profiles.problem)
 
   let panel = $state<'lyrics' | 'spectrum'>('lyrics')
   let shown = $state.raw<Shown | null>(null)
@@ -98,7 +101,7 @@
 
     <div class="buttons">
       <TrackControls size="large" />
-      <p class="error" role="status" title={media.error}>{media.error}</p>
+      <p class="error" role="status" title={error}>{error}</p>
     </div>
 
     <section class="side" aria-label="Lyrics and spectrum">
@@ -119,7 +122,7 @@
             Spectrum
           </button>
         </div>
-        <button type="button" class="eq" disabled>EQ</button>
+        <EqButton />
       </div>
       {#if panel === 'lyrics'}
         <p class="lyrics">Lyrics will appear here.</p>
@@ -338,17 +341,6 @@
   .switch button[aria-pressed='true'] {
     background: var(--raised);
     color: var(--fg);
-  }
-
-  .eq {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    opacity: 0.4;
-    cursor: default;
   }
 
   .lyrics {

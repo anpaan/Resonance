@@ -1,9 +1,12 @@
 <script lang="ts">
   import Cover from './Cover.svelte'
+  import EqButton from './EqButton.svelte'
   import { media } from './media.svelte'
+  import { profiles } from './profiles.svelte'
   import TrackControls from './TrackControls.svelte'
 
   const now = $derived(media.current)
+  const error = $derived(media.error || profiles.problem)
 </script>
 
 <footer aria-label="Player">
@@ -24,8 +27,8 @@
   <TrackControls />
 
   <div class="extra">
-    <span class="error" role="status" title={media.error}>{media.error}</span>
-    <button type="button" class="eq" disabled>EQ</button>
+    <span class="error" role="status" title={error}>{error}</span>
+    <EqButton />
   </div>
 </footer>
 
@@ -76,18 +79,5 @@
     align-items: center;
     gap: 12px;
     min-width: 0;
-  }
-
-  .eq {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: transparent;
-    opacity: 0.4;
   }
 </style>

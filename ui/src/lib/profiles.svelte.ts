@@ -1,13 +1,17 @@
 // The EQ profiles, and the response of the selected one.
 import {
   eqBypass,
+  eqCreate,
+  eqDelete,
   eqProfiles,
   eqResponse,
+  eqSave,
   eqSelect,
   type EqProfile,
   type EqProfiles,
   type EqResponse,
 } from './api'
+import { copyName } from './profile-name'
 
 // Replaced as a whole on each change, never edited.
 let state = $state.raw<EqProfiles | null>(null)
@@ -52,6 +56,10 @@ export const profiles = {
   get error(): string {
     return error || (responseError?.key === selectedKey ? responseError.text : '')
   },
+  /** For the player: why the last call failed, or why APO does not have the EQ. */
+  get problem(): string {
+    return profiles.error || (state?.apply_error ?? '')
+  },
 }
 
 /** Loads in the background, without setting `busy`; see `refreshEq`. */
@@ -66,14 +74,40 @@ export async function refreshProfiles(): Promise<void> {
   }
 }
 
-export function selectProfile(id: string): Promise<void> {
-  return change(() => eqSelect(id))
+export async function selectProfile(id: string): Promise<void> {
+  await change(() => eqSelect(id))
 }
 
-export function toggleBypass(): Promise<void> {
+export async function toggleBypass(): Promise<void> {
   const on = !(wantedBypass ?? state?.bypass ?? false)
   wantedBypass = on
-  return change(() => eqBypass(on))
+  await change(() => eqBypass(on))
+}
+
+// The next three are for forms. They return an empty text if it worked, and otherwise why not;
+// that text is not in `profiles.error`.
+
+/** Adds an empty profile and selects it. */
+export function createProfile(name: string): Promise<string> {
+  return change(() => addAndSelect(name), true)
+}
+
+export function renameProfile(id: string, name: string): Promise<string> {
+  return change(async () => eqSave({ ...newestOf(id), name }), true)
+}
+
+export function deleteProfile(id: string): Promise<string> {
+  return change(() => eqDelete(id), true)
+}
+
+/** Adds a copy and selects it. */
+export async function duplicateProfile(id: string): Promise<void> {
+  await change(async () => addAndSelect(copyName(newestOf(id).name), id))
+}
+
+/** Shows the error of a form that is no longer there. */
+export function reportError(text: string): void {
+  error = text
 }
 
 /** Writes the EQ to Equalizer APO again. */
@@ -84,26 +118,55 @@ export async function applyAgain(): Promise<void> {
   await change(() => (bypass ? eqBypass(true) : eqSelect(id)))
 }
 
-async function change(call: () => Promise<EqProfiles>): Promise<void> {
+/** One step of the queue: creating alone would save another profile as the selected one. */
+async function addAndSelect(name: string, from?: string): Promise<EqProfiles> {
+  const created = await eqCreate(name, from)
+  const added = created.profiles.at(-1)
+  if (!added) return created
+  try {
+    return await eqSelect(added.id)
+  } catch (reason) {
+    // The profile exists, so a form must not offer to create it again.
+    failure = String(reason)
+    return created
+  }
+}
+
+/** The profile as the changes before this one left it. */
+function newestOf(id: string): EqProfile {
+  const profile = (answered ?? state)?.profiles.find((each) => each.id === id)
+  if (!profile) throw 'This EQ profile no longer exists.'
+  return profile
+}
+
+/** Returns why the call failed, or an empty text. `inForm`: the caller shows that itself. */
+async function change(call: () => Promise<EqProfiles>, inForm = false): Promise<string> {
   newest++
   pending++
-  queue = queue.then(call).then(
-    (next) => {
-      answered = next
+  let rejected = ''
+  queue = queue
+    .then(() => {
       failure = ''
-    },
-    (reason) => {
-      failure = String(reason)
-    },
-  )
+      return call()
+    })
+    .then(
+      (next) => {
+        answered = next
+      },
+      (reason) => {
+        rejected = String(reason)
+        if (!inForm) failure = rejected
+      },
+    )
   await queue
   pending--
   // The last of several quick changes shows the result of all.
-  if (pending > 0) return
+  if (pending > 0) return rejected
   wantedBypass = null
   if (answered) show(answered)
   error = failure
   answered = null
+  return rejected
 }
 
 function show(next: EqProfiles): void {

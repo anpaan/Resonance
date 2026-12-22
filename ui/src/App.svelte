@@ -4,6 +4,7 @@
   import { media, startMedia } from './lib/media.svelte'
   import NavRail from './lib/NavRail.svelte'
   import PlayerBar from './lib/PlayerBar.svelte'
+  import { refreshProfiles } from './lib/profiles.svelte'
   import { tabLabels, type Tab } from './lib/tabs'
   import { followCover } from './lib/theme.svelte'
   import WindowButtons from './lib/WindowButtons.svelte'
@@ -16,8 +17,13 @@
   onMount(() => {
     // Without media the app carries on, showing nothing playing (NFR-4).
     startMedia().catch((error) => console.error('media unavailable', error))
-    void refreshEq()
+    refreshEqAndProfiles()
   })
+
+  function refreshEqAndProfiles(): void {
+    void refreshEq()
+    void refreshProfiles()
+  }
 
   // Derived, so that other changes to the track do not ask for the accent again.
   const coverHash = $derived(media.current?.cover_hash ?? null)
@@ -33,7 +39,7 @@
 </script>
 
 <!-- The user may have used Peace meanwhile. -->
-<svelte:window onfocus={() => void refreshEq()} />
+<svelte:window onfocus={refreshEqAndProfiles} />
 
 <div class="shell">
   <NavRail active={tab} onselect={(next) => (tab = next)} />

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { appInfo, type EqStatus } from '../lib/api'
   import { eq, refreshEq, restoreEq } from '../lib/eq.svelte'
+  import { refreshProfiles } from '../lib/profiles.svelte'
   import {
     fixedAccents,
     setAccent,
@@ -48,6 +49,8 @@
   async function restore() {
     await restoreEq()
     confirming = false
+    // An error about writing the EQ is gone with the connection.
+    await refreshProfiles()
   }
 
   let themeError = $state('')

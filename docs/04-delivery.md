@@ -32,7 +32,8 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-022 | `crates/settings`: profile storage; commands |
 | T-029 | No separate title bar: window buttons on the app's own background (FR-78) |
 | T-023 | EQ view: filter table + response curve (read-only) |
-| T-032 | Manage profiles: create, rename, duplicate, delete; EQ buttons in the player bar and Now Playing; say when the selected profile is not applied |
+| T-032 | Manage profiles: create, rename, duplicate, delete; EQ buttons in the player bar and Now Playing |
+| T-033 | Say when the selected profile is not applied |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp |
 | T-028 | Save app settings (theme, accent) |
 | T-025 | Import/export APO text, Peace preset import |
