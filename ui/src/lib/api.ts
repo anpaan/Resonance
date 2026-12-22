@@ -71,6 +71,71 @@ export function eqRestore(): Promise<EqStatus> {
   return invoke<EqStatus>('eq_restore')
 }
 
+export type EqFilterKind = 'pk' | 'lsc' | 'hsc' | 'lp' | 'hp'
+
+/** Mirrors `eq::Filter`, whose crate has the limits of the values. */
+export interface EqFilter {
+  enabled: boolean
+  kind: EqFilterKind
+  /** Hz. */
+  fc: number
+  /** Ignored for `lp` and `hp`. */
+  gain_db: number
+  q: number
+}
+
+/** Mirrors `eq::EqProfile`. */
+export interface EqProfile {
+  id: string
+  name: string
+  /** The manual preamp, used when `auto_preamp` is off. */
+  preamp_db: number
+  auto_preamp: boolean
+  filters: EqFilter[]
+}
+
+/** Mirrors `EqProfiles` in `src-tauri/src/eq_profiles.rs`. */
+export interface EqProfiles {
+  /** Never empty. */
+  profiles: EqProfile[]
+  /** Id of the selected profile. */
+  selected: string
+  bypass: boolean
+  /** A problem with the saved file, as a text for the user. */
+  notice: string | null
+  /** Why Equalizer APO does not have the current EQ, as a text for the user. */
+  apply_error: string | null
+}
+
+// These six return the full state. A rejected change has changed nothing.
+
+export function eqProfiles(): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_profiles')
+}
+
+/** Adds an empty profile, or a copy of `from`, as the last one. Does not select it. */
+export function eqCreate(name: string, from?: string): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_create', { name, from })
+}
+
+/** Replaces the profile with the same id. Also renames. */
+export function eqSave(profile: EqProfile): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_save', { profile })
+}
+
+/** Rejects for the last profile. Deleting the selected one selects a neighbour. */
+export function eqDelete(id: string): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_delete', { id })
+}
+
+export function eqSelect(id: string): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_select', { id })
+}
+
+export function eqBypass(on: boolean): Promise<EqProfiles> {
+  return invoke<EqProfiles>('eq_bypass', { on })
+}
+
 /** A colour for each theme, as `#rrggbb`. */
 export interface Accent {
   dark: string

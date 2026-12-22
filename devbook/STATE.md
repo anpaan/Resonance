@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-026)_
+_Last updated: 2026-12-22 by Claude Code (T-022)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -22,16 +22,17 @@ _Last updated: 2026-12-22 by Claude Code (T-026)_
 | T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | done |
 | T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | done |
 | T-027 | File logging | done |
-| T-026 | Connect the app to Equalizer APO: setup and repair in the EQ tab, restore in Settings | review |
-| T-022 | `crates/settings`: profile storage; commands | todo |
+| T-026 | Connect the app to Equalizer APO: setup and repair in the EQ tab, restore in Settings | done |
+| T-022 | `crates/settings`: profile storage; commands | review |
 | T-023 | EQ view: filter table + response curve (read-only) | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
+| T-028 | Save app settings (theme, accent) | todo |
 | T-025 | Import/export APO text, Peace preset import | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-026 and test its setup by hand on the real APO folder, then T-022 (needs a card).
+M2: review T-022, then T-023 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -42,17 +43,18 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
-- Setup not yet tested on the real APO folder or with UAC on (manual test after review, T-026).
-- Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026).
-- Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026; for T-022).
+- Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026). `RESONANCE_DATA_DIR` does the same for the data folder (T-022).
+- Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026). Lock the profiles first, with `eq_profiles::with` (T-022).
 - Tauri panics by itself when creating the window fails, so the log then has only a location in Tauri's code (T-026).
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
 - Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).
-- `vite@8.4.5` is still in `minimumReleaseAgeExclude`; remove it after 2026-12-22 15:30 ICT.
+- After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
+- Two running copies of the app overwrite each other's `eq.json`; there is no single-instance check (T-022).
+- The EQ tab still says the EQ starts flat; setup now uses the selected profile (T-022, for T-023).
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes
-- Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. **UAC is off**: every process is elevated; test non-admin behaviour with `runas /trustlevel:0x20000`.
+- Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. UAC is on, so a normal process is not elevated.
 - Toolchain: rustc/cargo 1.100.1 (x86_64-pc-windows-msvc), rust-analyzer, VS Build Tools 2022 17.14 (MSVC 14.44), Windows SDK 10.0.26100, Node 26.15.1, pnpm 12.30.1. Restart VS Code after installing tools (PATH).
