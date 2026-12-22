@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-014)_
+_Last updated: 2026-12-22 by Claude Code (T-020)_
 
 ## Milestone
-**M1 — Skeleton + Now Playing.** M0 closed 2026-12-21; all spikes done, ADRs confirmed.
+**M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
 
 ## Task status
 | ID | Title | Status |
@@ -18,12 +18,18 @@ _Last updated: 2026-12-22 by Claude Code (T-014)_
 | T-012 | `crates/media` from spike: snapshot, cover, controls, tests | done |
 | T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | done |
 | T-013 | Now Playing view: cover, meta, controls, progress | done |
-| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | review |
+| T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | done |
+| T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | review |
+| T-021 | First-run setup flow (APO detection, Include line, backup/restore, Repair) | todo |
+| T-022 | `crates/settings`: profile storage; commands | todo |
+| T-023 | EQ view: filter table + response curve (read-only) | todo |
+| T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
+| T-025 | Import/export APO text, Peace preset import | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: T-020 (needs a card).
+M2: review T-020, then T-021 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
