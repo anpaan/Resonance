@@ -8,10 +8,10 @@ import {
   dbToY,
   formatDb,
   formatFreq,
-  formatGain,
   formatQ,
   freqTickLabel,
   freqToX,
+  hasGain,
   linePath,
   rangeDb,
 } from './eq-curve.ts'
@@ -118,9 +118,9 @@ test('formats gain with a real minus sign and no minus zero', () => {
 })
 
 test('has no gain for low and high pass', () => {
-  assert.equal(formatGain(filter({ gain_db: -4 })), '−4.0 dB')
-  assert.equal(formatGain(filter({ gain_db: -4, kind: 'lp' })), '–')
-  assert.equal(formatGain(filter({ gain_db: -4, kind: 'hp' })), '–')
+  assert.equal(hasGain(filter({})), true)
+  assert.equal(hasGain(filter({ kind: 'lp' })), false)
+  assert.equal(hasGain(filter({ kind: 'hp' })), false)
 })
 
 test('formats frequency and Q', () => {
