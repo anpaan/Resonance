@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-027)_
+_Last updated: 2026-12-22 by Claude Code (T-026)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -21,8 +21,8 @@ _Last updated: 2026-12-22 by Claude Code (T-027)_
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | done |
 | T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | done |
 | T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | done |
-| T-027 | File logging | review |
-| T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings; test with UAC on | todo |
+| T-027 | File logging | done |
+| T-026 | Connect the app to Equalizer APO: setup and repair in the EQ tab, restore in Settings | review |
 | T-022 | `crates/settings`: profile storage; commands | todo |
 | T-023 | EQ view: filter table + response curve (read-only) | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
@@ -31,7 +31,7 @@ _Last updated: 2026-12-22 by Claude Code (T-027)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-027, then T-026 (needs a card).
+M2: review T-026 and test its setup by hand on the real APO folder, then T-022 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -42,7 +42,10 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
-
+- Setup not yet tested on the real APO folder or with UAC on (manual test after review, T-026).
+- Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026).
+- Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026; for T-022).
+- Tauri panics by itself when creating the window fails, so the log then has only a location in Tauri's code (T-026).
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
 - Windows "accent colour on title bars" hides the app's dark/light title bar while the window is active (T-011).

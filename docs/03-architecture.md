@@ -48,6 +48,7 @@ resonance/
 
 ### Logging
 - `tauri-plugin-log` writes to `%LOCALAPPDATA%\io.github.anpaan.resonance\logs\Resonance.log` (1 MB per file, 3 old files kept). Never log listening data (titles, artists, …).
+- The panic hook logs only the location, never the message, because a message can quote a title.
 
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
@@ -107,6 +108,7 @@ resonance/
 |---|---|---|
 | cmd | `media_get` / `media_control` | → `MediaSnapshot \| null` / `{action: prev\|toggle\|next}` |
 | evt | `media_changed` | `MediaSnapshot \| null` |
+| cmd | `eq_status` `eq_setup` `eq_restore` | → `{state: not_installed\|no_include\|other_content\|ready}`, plus `has_backup` with `no_include` and `active_exists` with `ready`. All writes in APO's folder hold `eq_setup::WriteLock` |
 | cmd | `eq_list` `eq_save` `eq_apply` `eq_delete` `eq_bypass` | profiles |
 | cmd | `eq_response` | `EqProfile` → `[f, dB][]` (or compute in TS port) |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |

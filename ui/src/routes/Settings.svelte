@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { appInfo } from '../lib/api'
+  import { onMount } from 'svelte'
+  import { appInfo, type EqStatus } from '../lib/api'
+  import { eq, refreshEq, restoreEq } from '../lib/eq.svelte'
   import {
     fixedAccents,
     setAccent,
@@ -22,6 +24,31 @@
     { value: 'blue', label: 'Blue' },
     { value: 'rose', label: 'Rose' },
   ]
+
+  onMount(() => void refreshEq())
+
+  const canRestore = $derived(eq.status?.state === 'ready' || eq.status?.state === 'other_content')
+  let confirming = $state(false)
+
+  function eqText(status: EqStatus): string {
+    switch (status.state) {
+      case 'not_installed':
+        return 'Equalizer APO is not installed.'
+      case 'no_include':
+        return 'Not connected to Equalizer APO. You can connect in the EQ tab.'
+      case 'other_content':
+        return 'Connected to Equalizer APO, but another EQ is active too.'
+      case 'ready':
+        return status.active_exists
+          ? 'Connected to Equalizer APO.'
+          : 'Connected to Equalizer APO, but a file is missing. You can repair it in the EQ tab.'
+    }
+  }
+
+  async function restore() {
+    await restoreEq()
+    confirming = false
+  }
 
   let themeError = $state('')
 
@@ -83,6 +110,36 @@
   {/each}
 </fieldset>
 
+<h2>Equalizer</h2>
+{#if eq.status}
+  <p class="line" role="status">{eqText(eq.status)}</p>
+{:else if !eq.error}
+  <p class="line" role="status">Checking Equalizer APO…</p>
+{/if}
+{#if eq.error}
+  <p role="alert">{eq.error}</p>
+{/if}
+{#if canRestore}
+  {#if confirming}
+    <p class="line">
+      Restore the config from before Resonance? The other EQ comes back, and the volume can change.
+    </p>
+    <div class="actions">
+      <button type="button" class="action" disabled={eq.busy} onclick={restore}>Restore</button>
+      <button
+        type="button"
+        class="action"
+        disabled={eq.busy}
+        onclick={() => (confirming = false)}>Cancel</button
+      >
+    </div>
+  {:else}
+    <button type="button" class="action" disabled={eq.busy} onclick={() => (confirming = true)}>
+      Restore previous config
+    </button>
+  {/if}
+{/if}
+
 <h2>About</h2>
 {#await info then { name, version }}
   <p class="about">{name} {version}</p>
@@ -125,7 +182,14 @@
     font-size: 1.15rem;
   }
 
+  .line,
   .about {
+    max-width: 640px;
     color: var(--fg-secondary);
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
   }
 </style>

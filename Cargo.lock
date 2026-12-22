@@ -2424,10 +2424,13 @@ dependencies = [
 name = "resonance"
 version = "0.1.0"
 dependencies = [
+ "apo",
+ "eq",
  "image",
  "log",
  "media",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
