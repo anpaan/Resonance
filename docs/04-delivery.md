@@ -26,7 +26,8 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | ID | Task |
 |---|---|
 | T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests |
-| T-021 | First-run setup flow (APO detection, Include line, backup/restore, Repair, elevation only if denied; test with UAC on) |
+| T-021 | `crates/apo`: detection, setup, repair, restore, atomic write |
+| T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings, file logging; test with UAC on |
 | T-022 | `crates/settings`: profile storage; commands |
 | T-023 | EQ view: filter table + response curve (read-only) |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp |

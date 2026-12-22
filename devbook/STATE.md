@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-020)_
+_Last updated: 2026-12-22 by Claude Code (T-021)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -19,8 +19,9 @@ _Last updated: 2026-12-22 by Claude Code (T-020)_
 | T-015 | Wire `crates/media` into the app: commands, `media_changed` event, cover delivery (runs before T-013) | done |
 | T-013 | Now Playing view: cover, meta, controls, progress | done |
 | T-014 | Cover accent extraction + contrast fix + transitions (FR-72..74) | done |
-| T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | review |
-| T-021 | First-run setup flow (APO detection, Include line, backup/restore, Repair) | todo |
+| T-020 | `crates/eq`: model, biquad response, APO parse/write + unit tests | done |
+| T-021 | `crates/apo`: detection, setup, repair, restore, atomic write | review |
+| T-026 | Wire setup into the app: first-run screen, Repair/Restore in Settings, file logging; test with UAC on | todo |
 | T-022 | `crates/settings`: profile storage; commands | todo |
 | T-023 | EQ view: filter table + response curve (read-only) | todo |
 | T-024 | Curve editor: draggable handles, add/remove filter, auto preamp | todo |
@@ -29,7 +30,7 @@ _Last updated: 2026-12-22 by Claude Code (T-020)_
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-020, then T-021 (needs a card).
+M2: review T-021, then T-026 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
