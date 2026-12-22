@@ -2256,6 +2256,7 @@ dependencies = [
 name = "resonance"
 version = "0.1.0"
 dependencies = [
+ "media",
  "serde",
  "tauri",
  "tauri-build",

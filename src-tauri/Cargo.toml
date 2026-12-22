@@ -11,5 +11,6 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+media = { path = "../crates/media" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }

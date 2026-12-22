@@ -2,10 +2,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod media;
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .manage(media::Media::default())
+        .register_uri_scheme_protocol("cover", media::cover_protocol)
+        .setup(|app| {
+            media::start(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            media::media_get,
+            media::media_control
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Resonance");
 }
