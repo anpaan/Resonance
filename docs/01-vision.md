@@ -18,7 +18,7 @@ A good-looking Windows app to keep open while listening: it shows what's playing
 7. **Looks:** modern and calm — not flashy. Accent colour taken from the album cover, or a fixed theme.
 
 ## Layout modes (user-switchable in Settings)
-- **Full window, tabs:** Now Playing · Visualizer · EQ · AutoEQ · Lyrics · Settings.
+- **Full window, 4 tabs:** Now Playing (with lyrics) · Visualizer · EQ (with AutoEQ import) · Settings.
 - **Mini player:** small always-on-top window (cover, title, controls, compact spectrum).
 
 ## Non-goals (v1)

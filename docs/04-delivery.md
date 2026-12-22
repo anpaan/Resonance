@@ -35,7 +35,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | ID | Task |
 |---|---|
 | T-030 | `crates/autoeq`: index cache, search, fetch, parse |
-| T-031 | AutoEQ tab: search UI, preview curve, import to profile |
+| T-031 | AutoEQ import inside the EQ tab: search UI, preview curve, import to profile |
 
 ## M4 — Visualizer
 | ID | Task |
@@ -47,7 +47,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 ## M5 — Lyrics & devices
 | ID | Task |
 |---|---|
-| T-050 | `crates/lyrics` + Lyrics tab (synced highlight, plain fallback, cache) |
+| T-050 | `crates/lyrics` + lyrics panel in Now Playing (synced highlight, plain fallback, cache) |
 | T-051 | `crates/devices` + device→profile mapping + auto-apply |
 
 ## M6 — Polish & release
