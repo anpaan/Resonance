@@ -15,8 +15,8 @@
 </script>
 
 <div class="shell">
-  <div class="body">
-    <NavRail active={tab} onselect={(next) => (tab = next)} />
+  <NavRail active={tab} onselect={(next) => (tab = next)} />
+  <div class="column">
     <main>
       {#if tab === 'settings'}
         <Settings />
@@ -25,28 +25,28 @@
         <p class="empty">{emptyText[tab]}</p>
       {/if}
     </main>
+    {#if tab !== 'now-playing'}
+      <PlayerBar />
+    {/if}
   </div>
-  {#if tab !== 'now-playing'}
-    <PlayerBar />
-  {/if}
 </div>
 
 <style>
   .shell {
     height: 100%;
     display: flex;
-    flex-direction: column;
   }
 
-  .body {
+  .column {
     flex: 1;
+    min-width: 0;
     display: flex;
-    min-height: 0;
+    flex-direction: column;
   }
 
   main {
     flex: 1;
-    min-width: 0;
+    min-height: 0;
     overflow: auto;
     padding: 24px 32px;
   }
