@@ -6,10 +6,7 @@
 
   const connected = $derived(eq.status?.state === 'ready' && eq.status.active_exists)
 
-  onMount(() => {
-    void refreshEq()
-    void refreshProfiles()
-  })
+  onMount(() => void refreshEq())
 
   async function setUp(): Promise<void> {
     await setupEq()
@@ -17,9 +14,6 @@
     await refreshProfiles()
   }
 </script>
-
-<!-- App.svelte checks the connection on focus. -->
-<svelte:window onfocus={() => void refreshProfiles()} />
 
 {#snippet action(label: string, run: () => Promise<void>)}
   <button type="button" class="action" disabled={eq.busy} onclick={run}>{label}</button>

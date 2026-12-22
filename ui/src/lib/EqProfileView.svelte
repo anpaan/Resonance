@@ -15,6 +15,7 @@
     linePath,
     rangeDb,
   } from './eq-curve'
+  import ProfileActions from './ProfileActions.svelte'
   import {
     applyAgain,
     profiles,
@@ -66,25 +67,30 @@
 </script>
 
 {#if profiles.state && profile}
-  <header>
-    <h1 class="name" title={profile.name}>{profile.name}</h1>
-    <label>
-      Profile
-      <select value={profiles.state.selected} onchange={onselect}>
-        {#each profiles.state.profiles as { id, name } (id)}
-          <option value={id}>{name}</option>
-        {/each}
-      </select>
-    </label>
-    <button
-      type="button"
-      class={['action', { bypass }]}
-      aria-pressed={!bypass}
-      onclick={() => void toggleBypass()}
-    >
-      {bypass ? 'EQ bypassed' : 'EQ on'}
-    </button>
-  </header>
+  <ProfileActions {profile} last={profiles.state.profiles.length === 1}>
+    {#snippet header(menu)}
+      <header>
+        <h1 class="name" title={profile.name}>{profile.name}</h1>
+        <label>
+          Profile
+          <select value={profiles.state?.selected} onchange={onselect}>
+            {#each profiles.state?.profiles ?? [] as { id, name } (id)}
+              <option value={id}>{name}</option>
+            {/each}
+          </select>
+        </label>
+        {@render menu()}
+        <button
+          type="button"
+          class={['action', { bypass }]}
+          aria-pressed={!bypass}
+          onclick={() => void toggleBypass()}
+        >
+          {bypass ? 'EQ bypassed' : 'EQ on'}
+        </button>
+      </header>
+    {/snippet}
+  </ProfileActions>
 
   {#if profiles.error}
     <p role="alert">{profiles.error}</p>
