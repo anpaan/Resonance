@@ -20,18 +20,20 @@ use tauri_plugin_dialog::DialogExt;
 use crate::eq_setup;
 
 const MAX_BYTES: u64 = 1024 * 1024;
+const MAX_FILTERS: usize = 100;
 
 const NOT_READ: &str = "Could not read the file.";
 const TOO_LARGE: &str = "This file is larger than 1 MB, so it was not read.";
 const NO_EQ: &str = "No EQ was found in this file.";
+const TOO_MANY: &str = "This file has more than 100 filters.";
 
 /// What the file has, for the user to check before `eq_import`.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Picked {
     /// Suggested from the file name.
     name: String,
-    preamp_db: Option<f64>,
-    filters: Vec<Filter>,
+    pub preamp_db: Option<f64>,
+    pub filters: Vec<Filter>,
     skipped: Vec<Skipped>,
 }
 
@@ -80,7 +82,7 @@ fn pick(window: &WebviewWindow) -> Result<Option<Picked>, String> {
     read(&path).map(Some)
 }
 
-fn read(path: &Path) -> Result<Picked, String> {
+pub fn read(path: &Path) -> Result<Picked, String> {
     let bytes = read_limited(path).map_err(|error| {
         // Errors of the standard library do not contain the path.
         log::error!("the file to import could not be read: {error}");
@@ -89,6 +91,9 @@ fn read(path: &Path) -> Result<Picked, String> {
     let parsed = parse(&decode(&bytes.ok_or(TOO_LARGE)?));
     if parsed.filters.is_empty() && parsed.preamp_db.is_none() {
         return Err(NO_EQ.into());
+    }
+    if parsed.filters.len() > MAX_FILTERS {
+        return Err(TOO_MANY.into());
     }
     Ok(Picked {
         name: name_of(path),
@@ -212,6 +217,20 @@ mod tests {
         assert_eq!(
             read_file("import-too-large", "a.txt", &content),
             Err(TOO_LARGE.into())
+        );
+    }
+
+    #[test]
+    fn up_to_100_filters_are_read() {
+        // Lines that cannot be used do not count.
+        let mut content = "Filter: ON LS Fc 100 Hz Gain 3 dB\n".to_owned();
+        content += &"Filter: ON PK Fc 100 Hz Gain 3 dB Q 1\n".repeat(MAX_FILTERS);
+        let picked = read_file("import-100", "a.txt", &content).unwrap();
+        assert_eq!((picked.filters.len(), picked.skipped.len()), (100, 1));
+        content += "Filter: OFF PK Fc 100 Hz Gain 3 dB Q 1\n";
+        assert_eq!(
+            read_file("import-101", "a.txt", &content),
+            Err("This file has more than 100 filters.".into())
         );
     }
 

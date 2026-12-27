@@ -324,7 +324,8 @@ pub fn eq_response(profile: EqProfile) -> Result<EqResponse, String> {
     })
 }
 
-fn check(profile: &EqProfile) -> Result<(), OutOfRange> {
+/// Also checks a manual preamp that is not in use.
+pub fn check(profile: &EqProfile) -> Result<(), OutOfRange> {
     ::eq::check_preamp(profile.preamp_db)?;
     profile.filters.iter().try_for_each(|filter| filter.check())
 }
@@ -534,6 +535,16 @@ mod tests {
         assert_eq!(f.active(), BYPASS_TEXT);
         f.run(Action::Bypass(false)).unwrap();
         assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn an_export_while_bypassed_has_the_whole_eq() {
+        let mut f = Fixture::connected("export-bypassed");
+        f.run(select("2")).unwrap();
+        let view = f.run(Action::Bypass(true)).unwrap();
+        assert_eq!(f.active(), BYPASS_TEXT);
+        let text = crate::eq_export::text_of(&view.profiles[1]).unwrap();
+        assert_eq!(text, LOUD_TEXT.replace('\n', "\r\n"));
     }
 
     #[test]

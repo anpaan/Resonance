@@ -1,7 +1,12 @@
-<!-- New, Import, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
+<!-- New, Import, Export, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
+<script module lang="ts">
+  /** A file dialog is open, or its file is being read or written. */
+  let choosing = false
+</script>
+
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte'
-  import { eqImportPick, type EqPicked, type EqProfile } from './api'
+  import { eqExport, eqImportPick, type EqPicked, type EqProfile } from './api'
   import { formatDb } from './eq-curve'
   import {
     createProfile,
@@ -35,10 +40,10 @@
   let name = $state('')
   let error = $state('')
   let saving = false
-  /** The file dialog is open, or its file is being read. */
-  let picking = false
-  /** Why there is nothing to import. Not in `profiles.error`, which a refresh clears. */
-  let pickError = $state('')
+  /** Why an import or export failed. Not in `profiles.error`, which a refresh clears. */
+  let fileError = $state('')
+  /** Id of the profile that was just exported. */
+  let exported = $state<string | null>(null)
   let destroyed = false
 
   let root = $state<HTMLElement>()
@@ -50,6 +55,7 @@
   // Another profile was selected.
   $effect(() => {
     if (panel && panel.id !== profile.id) void closePanel()
+    if (exported !== null && exported !== profile.id) exported = null
   })
 
   onDestroy(() => {
@@ -118,11 +124,17 @@
     setTimeout(() => void giveFocusBack())
   }
 
+  function clearMessages(): void {
+    fileError = ''
+    exported = null
+  }
+
   async function openPanel(next: Panel, suggested = profile.name): Promise<void> {
     open = false
     panel = next
     name = suggested
-    error = pickError = ''
+    error = ''
+    clearMessages()
     await tick()
     if (next.kind === 'delete') {
       cancel?.focus()
@@ -137,23 +149,33 @@
     await giveFocusBack()
   }
 
-  async function pickFile(): Promise<void> {
+  /** Runs `use`, which opens a file dialog, unless one is open. */
+  async function withFile(use: () => Promise<void>): Promise<void> {
     void closeMenu()
-    if (picking) return
-    picking = true
+    if (choosing) return
+    choosing = true
     panel = null
-    pickError = ''
+    clearMessages()
     try {
-      const picked = await eqImportPick()
-      if (picked && !destroyed) {
-        await openPanel({ kind: 'import', id: profile.id, picked }, picked.name)
-      }
+      await use()
     } catch (reason) {
       if (destroyed) reportError(String(reason))
-      else pickError = String(reason)
+      else fileError = String(reason)
     } finally {
-      picking = false
+      choosing = false
     }
+  }
+
+  async function importFile(): Promise<void> {
+    const picked = await eqImportPick()
+    if (picked && !destroyed) {
+      await openPanel({ kind: 'import', id: profile.id, picked }, picked.name)
+    }
+  }
+
+  async function exportFile(): Promise<void> {
+    const { id } = profile
+    if (await eqExport(profile)) exported = id
   }
 
   function found({ filters, preamp_db }: EqPicked): string {
@@ -164,6 +186,7 @@
 
   function duplicate(): void {
     void closeMenu()
+    clearMessages()
     void duplicateProfile(profile.id)
   }
 
@@ -240,7 +263,8 @@
         onkeydown={onmenukey}
       >
         {@render item('New', () => void openPanel({ kind: 'new', id: profile.id }, 'New profile'))}
-        {@render item('Import…', () => void pickFile())}
+        {@render item('Import…', () => void withFile(importFile))}
+        {@render item('Export…', () => void withFile(exportFile))}
         {@render item('Rename', () => void openPanel({ kind: 'rename', id: profile.id }))}
         {@render item('Duplicate', duplicate)}
         {@render item('Delete', () => void openPanel({ kind: 'delete', id: profile.id }), last)}
@@ -272,9 +296,13 @@
 
 {@render header(menu)}
 
-{#if pickError}
-  <p class="pick-error" role="alert">{pickError}</p>
+{#if fileError}
+  <p class="file-message" role="alert">{fileError}</p>
 {/if}
+<!-- Always there, so that screen readers notice the text. -->
+<p class={{ 'file-message': exported !== null }} role="status">
+  {exported === null ? '' : 'Exported.'}
+</p>
 
 {#if panel}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -429,7 +457,7 @@
     flex-basis: 100%;
   }
 
-  .pick-error {
+  .file-message {
     margin-bottom: 12px;
   }
 

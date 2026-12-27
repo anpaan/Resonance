@@ -33,6 +33,8 @@ pub enum SkipReason {
     BadNumber(Field),
     #[error(transparent)]
     OutOfRange(#[from] OutOfRange),
+    #[error("only under a condition")]
+    Conditional,
     #[error("only for some devices")]
     SomeDevices,
     #[error("only for some channels")]
@@ -119,7 +121,8 @@ fn format_q(q: f64) -> String {
 
 /// Reads APO text. Lines that cannot be used are listed in `skipped`, never dropped silently.
 ///
-/// A `Device:` or `Channel:` line is not listed itself, but each preamp and filter that it limits.
+/// A `Device:`, `Channel:` or `If:` line is not listed itself, but each preamp and filter that it
+/// limits.
 pub fn parse(text: &str) -> ParsedEq {
     let mut parsed = ParsedEq::default();
     let mut limits = Limits::default();
@@ -158,23 +161,75 @@ impl ParsedEq {
 enum Line {
     Preamp(f64),
     Filter(Filter),
-    /// Adds no EQ: a `None` filter, `Device:` or `Channel:`.
+    /// Adds no EQ: a `None` filter, `Device:`, `Channel:`, or a line of a condition.
     Nothing,
 }
 
-/// What the last `Device:` and `Channel:` lines say about the lines after them.
+/// What the lines so far say about the lines after them.
 #[derive(Default)]
 struct Limits {
+    target: Target,
+    /// The `If:` blocks around the line, the outermost first.
+    conditions: Vec<Condition>,
+}
+
+/// From the last `Device:` and `Channel:` lines.
+#[derive(Clone, Copy, Default)]
+struct Target {
     some_devices: bool,
     some_channels: bool,
 }
 
+/// Which branch runs is not known, so after `EndIf:` a limit counts if any way through has it.
+struct Condition {
+    /// The target where each branch starts.
+    before: Target,
+    /// The limits of all ways through so far, also the one without any branch.
+    after: Target,
+}
+
+impl Target {
+    fn or(self, other: Self) -> Self {
+        Self {
+            some_devices: self.some_devices || other.some_devices,
+            some_channels: self.some_channels || other.some_channels,
+        }
+    }
+}
+
 impl Limits {
-    /// Our profiles are for all devices and channels, so limited lines cannot be used.
+    /// Follows `If:`, `ElseIf:`, `Else:` and `EndIf:`. Returns whether it is one of them.
+    fn follow_condition(&mut self, command: &str) -> bool {
+        if command.eq_ignore_ascii_case("If") {
+            self.conditions.push(Condition {
+                before: self.target,
+                after: self.target,
+            });
+        } else if ["ElseIf", "Else"]
+            .iter()
+            .any(|c| command.eq_ignore_ascii_case(c))
+        {
+            if let Some(condition) = self.conditions.last_mut() {
+                condition.after = condition.after.or(self.target);
+                self.target = condition.before;
+            }
+        } else if command.eq_ignore_ascii_case("EndIf") {
+            if let Some(condition) = self.conditions.pop() {
+                self.target = condition.after.or(self.target);
+            }
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Our profiles are always on, for all devices and channels, so limited lines cannot be used.
     fn check(&self) -> Result<(), SkipReason> {
-        if self.some_devices {
+        if !self.conditions.is_empty() {
+            Err(SkipReason::Conditional)
+        } else if self.target.some_devices {
             Err(SkipReason::SomeDevices)
-        } else if self.some_channels {
+        } else if self.target.some_channels {
             Err(SkipReason::SomeChannels)
         } else {
             Ok(())
@@ -185,13 +240,16 @@ impl Limits {
 fn parse_line(line: &str, limits: &mut Limits) -> Result<Line, SkipReason> {
     let (command, value) = line.split_once(':').ok_or(SkipReason::Malformed)?;
     let command = command.trim();
+    if limits.follow_condition(command) {
+        return Ok(Line::Nothing);
+    }
     let is_limited = !value.trim().eq_ignore_ascii_case("all");
     if command.eq_ignore_ascii_case("Device") {
-        limits.some_devices = is_limited;
+        limits.target.some_devices = is_limited;
         return Ok(Line::Nothing);
     }
     if command.eq_ignore_ascii_case("Channel") {
-        limits.some_channels = is_limited;
+        limits.target.some_channels = is_limited;
         return Ok(Line::Nothing);
     }
     if command.eq_ignore_ascii_case("Preamp") {
@@ -762,6 +820,70 @@ mod tests {
         );
         assert_eq!(parsed.preamp_db, Some(-4.0));
         assert_eq!(skipped(&parsed), [(3, SomeDevices), (5, SomeChannels)]);
+    }
+
+    #[test]
+    fn lines_under_a_condition_are_skipped() {
+        use SkipReason::*;
+        let parsed = parse(
+            "Preamp: -1 dB\n\
+             If: a == 1\n\
+             Preamp: -2 dB\n\
+             if : b == 1\n\
+             Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1\n\
+             EndIf:\n\
+             Filter 2: ON LS Fc 200 Hz Gain 1 dB\n\
+             ElseIf: c == 1\n\
+             Filter 3: ON None\n\
+             Include: x.txt\n\
+             Else:\n\
+             Channel: all\n\
+             Preamp: -4 dB\n\
+             ENDIF:\n\
+             Filter 4: ON PK Fc 300 Hz Gain 1 dB Q 1",
+        );
+        assert_eq!(parsed.preamp_db, Some(-1.0));
+        assert_eq!(parsed.filters, [filter(FilterKind::Pk, 300.0, 1.0, 1.0)]);
+        assert_eq!(
+            skipped(&parsed),
+            [
+                (3, Conditional),
+                (5, Conditional),
+                (7, Conditional),
+                (10, UnsupportedCommand("Include".into())),
+                (13, Conditional),
+            ]
+        );
+        assert_eq!(Conditional.to_string(), "only under a condition");
+    }
+
+    #[test]
+    fn an_open_condition_lasts_and_a_lone_end_does_nothing() {
+        let parsed = parse("EndIf:\nElse:\nPreamp: -1 dB\nIf: a\nIf: b\nEndIf:\nPreamp: -2 dB");
+        assert_eq!(parsed.preamp_db, Some(-1.0));
+        assert_eq!(skipped(&parsed), [(7, SkipReason::Conditional)]);
+    }
+
+    #[test]
+    fn a_channel_that_depends_on_a_condition_limits_the_lines_after_it() {
+        for (lines, limited) in [
+            ("If: a\nChannel: L\nEndIf:", true),
+            ("If: a\nChannel: L\nElse:\nChannel: all\nEndIf:", true),
+            ("If: a\nIf: b\nChannel: L\nEndIf:\nEndIf:", true),
+            // Without `a`, it is still only the left channel.
+            ("Channel: L\nIf: a\nChannel: all\nEndIf:", true),
+            ("If: a\nChannel: L\nChannel: all\nEndIf:", false),
+            ("If: a\nChannel: L\nEndIf:\nChannel: all", false),
+        ] {
+            let parsed = parse(&format!("{lines}\nPreamp: -1 dB"));
+            let reasons: Vec<_> = parsed.skipped.iter().map(|s| &s.reason).collect();
+            let expected: &[_] = if limited {
+                &[&SkipReason::SomeChannels]
+            } else {
+                &[]
+            };
+            assert_eq!(reasons, expected, "{lines}");
+        }
     }
 
     #[test]
