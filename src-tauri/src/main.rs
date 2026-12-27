@@ -2,16 +2,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accent;
+mod app_settings;
 mod commands;
 mod eq_profiles;
 mod eq_setup;
 mod logging;
 mod media;
+mod single_instance;
 
 fn main() {
     logging::log_panics();
-    let result = tauri::Builder::default()
-        // First, so the other parts can log.
+    let mut builder = tauri::Builder::default();
+    // Before every other plugin: a second copy ends here, before it touches a file.
+    if single_instance::wanted() {
+        builder = builder.plugin(single_instance::plugin());
+    }
+    let result = builder
+        // Before the other parts, so that they can log.
         .plugin(logging::plugin())
         .manage(media::Media::default())
         .manage(eq_profiles::Profiles::default())
@@ -19,12 +26,16 @@ fn main() {
         .register_uri_scheme_protocol("cover", media::cover_protocol)
         .setup(|app| {
             log::info!("Resonance {} started", app.package_info().version);
+            app_settings::start(app)
+                .inspect_err(|error| log::error!("could not open the window: {error}"))?;
             media::start(app.handle().clone());
             eq_profiles::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            app_settings::settings_get,
+            app_settings::settings_set,
             media::media_get,
             media::media_control,
             media::cover_accent,

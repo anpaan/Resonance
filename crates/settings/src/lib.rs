@@ -1,6 +1,9 @@
-//! The EQ profiles on disk (FR-24): `eq.json` in the app's data folder.
+//! The EQ profiles on disk (FR-24): `eq.json` in the app's data folder. The app's own settings are
+//! in [`app`].
 //!
 //! No error or problem here contains a profile name, so all of them can be logged.
+
+pub mod app;
 
 use std::{
     collections::HashSet,
@@ -18,7 +21,6 @@ pub const NAME_MAX_CHARS: usize = 60;
 
 const VERSION: u64 = 1;
 const FILE: &str = "eq.json";
-const TEMP_FILE: &str = "eq.json.tmp";
 const FIRST_PROFILE: &str = "Flat";
 
 const RENAME_TRIES: u32 = 5;
@@ -296,7 +298,7 @@ impl EqStore {
         let mut data = self.data.clone();
         action(&mut data)?;
         if let Some(dir) = &self.dir {
-            write(dir, &data).map_err(|source| Error::Save {
+            write_json(dir, FILE, &data).map_err(|source| Error::Save {
                 path: dir.join(FILE),
                 source,
             })?;
@@ -352,11 +354,12 @@ fn parse(bytes: &[u8]) -> std::result::Result<Loaded, Damage> {
     Ok(Loaded::Data(data))
 }
 
-fn write(dir: &Path, data: &Data) -> io::Result<()> {
+/// Replaces `file` in `dir` in one step: after a crash it is the old one or the new one.
+fn write_json(dir: &Path, file: &str, data: &impl Serialize) -> io::Result<()> {
     let json = serde_json::to_vec_pretty(data)?;
     fs::create_dir_all(dir)?;
-    let temp = dir.join(TEMP_FILE);
-    let result = write_flushed(&temp, &json).and_then(|()| rename(&temp, &dir.join(FILE)));
+    let temp = dir.join(format!("{file}.tmp"));
+    let result = write_flushed(&temp, &json).and_then(|()| rename(&temp, &dir.join(file)));
     if result.is_err() {
         // The first error is the one that matters.
         let _ = fs::remove_file(&temp);
