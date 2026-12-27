@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EqFilterKind } from './api'
+  import { tick } from 'svelte'
   import {
     areaPath,
     dbTickLabel,
@@ -7,37 +7,33 @@
     dbToY,
     FREQ_TICKS,
     formatDb,
-    formatFreq,
-    formatGain,
-    formatQ,
     freqTickLabel,
     freqToX,
     linePath,
     rangeDb,
   } from './eq-curve'
+  import { addFilter, setPreamp } from './eq-edit'
+  import FilterTable from './FilterTable.svelte'
+  import NumberField from './NumberField.svelte'
   import ProfileActions from './ProfileActions.svelte'
   import {
     applyAgain,
+    editProfile,
     profiles,
     refreshProfiles,
     selectProfile,
+    setAutomaticPreamp,
     toggleBypass,
   } from './profiles.svelte'
 
-  const kindLabels: Record<EqFilterKind, string> = {
-    pk: 'Peak',
-    lsc: 'Low shelf',
-    hsc: 'High shelf',
-    lp: 'Low pass',
-    hp: 'High pass',
-  }
-
-  const HEIGHT = 270
+  const HEIGHT = 240
   /** Room for the labels around the plot. */
   const SPACE = { left: 52, right: 20, top: 16, bottom: 32 }
 
   /** Real width of the drawing, so that nothing in it is scaled. */
   let width = $state(0)
+  let table = $state<FilterTable>()
+  let addButton = $state<HTMLButtonElement>()
 
   const profile = $derived(profiles.selected)
   const bypass = $derived(profiles.state?.bypass ?? false)
@@ -51,12 +47,11 @@
   const columns = $derived(FREQ_TICKS.map((freq) => ({ freq, x: freqToX(freq, plot.width) })))
   const rows = $derived(dbTicks(plot.range).map((db) => ({ db, y: dbToY(db, plot) })))
 
-  const preampText = $derived.by(() => {
-    if (bypass) return 'Preamp 0.0 dB while bypassed'
-    if (!profiles.response) return ''
-    const text = `Preamp ${formatDb(profiles.response.preamp_db)}`
-    return profile?.auto_preamp ? `${text}, set automatically` : text
-  })
+  async function add(): Promise<void> {
+    editProfile(addFilter)
+    await tick()
+    if (profile) table?.focusFrequency(profile.filters.length - 1)
+  }
 
   async function onselect(event: Event & { currentTarget: HTMLSelectElement }): Promise<void> {
     const list = event.currentTarget
@@ -154,36 +149,44 @@
     </svg>
   </div>
 
-  {#if profile.filters.length === 0}
-    <p>This profile has no filters.</p>
-  {:else}
-    <table aria-label="Filters">
-      <thead>
-        <tr>
-          <th scope="col" class="number">No.</th>
-          <th scope="col">Type</th>
-          <th scope="col" class="number">Frequency</th>
-          <th scope="col" class="number">Gain</th>
-          <th scope="col" class="number">Q</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each profile.filters as filter, i (i)}
-          <tr class={{ off: !filter.enabled }}>
-            <td class="number">{i + 1}</td>
-            <td>
-              {kindLabels[filter.kind]}
-              {#if !filter.enabled}<span class="tag">Off</span>{/if}
-            </td>
-            <td class="number">{formatFreq(filter.fc)}</td>
-            <td class="number">{formatGain(filter)}</td>
-            <td class="number">{formatQ(filter.q)}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
-  <p class="preamp">{preampText}</p>
+  <!-- A new profile gets new fields, so that nothing typed for the old one stays. -->
+  {#key profile.id}
+    <div class="tools">
+      <button type="button" class="action" bind:this={addButton} onclick={() => void add()}>
+        Add filter
+      </button>
+      {#if bypass}
+        <span class="note">Preamp 0.0 dB while bypassed</span>
+      {/if}
+      <label>
+        <input
+          type="checkbox"
+          checked={profile.auto_preamp}
+          onchange={(event) => setAutomaticPreamp(event.currentTarget.checked)}
+        />
+        Automatic preamp
+      </label>
+      <div class={['preamp', { bypass }]}>
+        {#if !profile.auto_preamp}
+          <NumberField
+            kind="preamp"
+            label="Preamp"
+            value={profile.preamp_db}
+            profileId={profile.id}
+            onchange={(db) => editProfile((old) => setPreamp(old, db))}
+          />
+        {:else if profiles.response}
+          <span>{formatDb(profiles.response.preamp_db)}</span>
+        {/if}
+      </div>
+    </div>
+
+    {#if profile.filters.length === 0}
+      <p>This profile has no filters.</p>
+    {:else}
+      <FilterTable {profile} bind:this={table} onlastremoved={() => addButton?.focus()} />
+    {/if}
+  {/key}
 {:else}
   <h1>EQ</h1>
   {#if profiles.error}
@@ -268,7 +271,7 @@
   }
 
   .curve {
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     overflow: hidden;
     border-radius: var(--radius-lg);
     background: var(--surface);
@@ -313,50 +316,47 @@
     stroke-linejoin: round;
   }
 
-  table {
-    width: 100%;
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 16px;
     max-width: 720px;
-    margin-bottom: 12px;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
+    margin-bottom: 8px;
   }
 
-  th,
-  td {
-    height: 32px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-    white-space: nowrap;
+  .tools button {
+    flex: none;
+    margin-right: auto;
   }
 
-  th {
-    font-weight: 400;
+  .tools input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--fg-secondary);
+  }
+
+  .tools label {
+    cursor: pointer;
+  }
+
+  .note {
     color: var(--fg-muted);
   }
 
-  .number {
+  /* As wide as the field, so that nothing moves when it takes the place of the text. */
+  .preamp {
+    flex: none;
+    width: 104px;
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
-  th:first-child {
-    width: 56px;
-  }
-
-  .off td {
+  .preamp.bypass {
     color: var(--fg-dim);
   }
 
-  .tag {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border: 1px solid var(--line-strong);
-    border-radius: 6px;
-    font-size: 12px;
-  }
-
-  .preamp {
-    min-height: 1.5em;
-    font-variant-numeric: tabular-nums;
+  .preamp span {
+    padding-right: 9px;
   }
 </style>
