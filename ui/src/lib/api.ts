@@ -136,6 +136,31 @@ export function eqCreate(name: string, from?: string): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_create', { name, from })
 }
 
+/** What a file has. Mirrors `Picked` in `src-tauri/src/eq_import.rs`. */
+export interface EqPicked {
+  /** Suggested from the file name. */
+  name: string
+  /** `null` if the file has no preamp. */
+  preamp_db: number | null
+  filters: EqFilter[]
+  /** Lines that cannot be used. `line` counts from 1. */
+  skipped: { line: number; text: string; reason: string }[]
+}
+
+/**
+ * Lets the user choose an Equalizer APO text file; `null` if they cancel. Adds nothing. Rejects
+ * with a text for the user.
+ */
+export function eqImportPick(): Promise<EqPicked | null> {
+  return invoke<EqPicked | null>('eq_import_pick')
+}
+
+/** Adds a profile with these values and selects it. Without a preamp it gets the automatic one. */
+export function eqImport(name: string, picked: EqPicked): Promise<EqProfiles> {
+  const { preamp_db, filters } = picked
+  return invoke<EqProfiles>('eq_import', { name, preamp_db, filters })
+}
+
 /** Replaces the profile with the same id. Also renames. */
 export function eqSave(profile: EqProfile): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_save', { profile })

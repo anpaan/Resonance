@@ -4,6 +4,7 @@
 mod accent;
 mod app_settings;
 mod commands;
+mod eq_import;
 mod eq_profiles;
 mod eq_setup;
 mod logging;
@@ -20,6 +21,7 @@ fn main() {
     let result = builder
         // Before the other parts, so that they can log.
         .plugin(logging::plugin())
+        .plugin(tauri_plugin_dialog::init())
         .manage(media::Media::default())
         .manage(eq_profiles::Profiles::default())
         .manage(eq_setup::WriteLock::default())
@@ -44,6 +46,8 @@ fn main() {
             eq_setup::eq_restore,
             eq_profiles::eq_profiles,
             eq_profiles::eq_create,
+            eq_import::eq_import_pick,
+            eq_profiles::eq_import,
             eq_profiles::eq_save,
             eq_profiles::eq_preview,
             eq_profiles::eq_delete,

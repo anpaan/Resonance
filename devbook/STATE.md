@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-28 by Claude Code (T-028)_
+_Last updated: 2026-12-28 by Claude Code (T-025)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -30,13 +30,14 @@ _Last updated: 2026-12-28 by Claude Code (T-028)_
 | T-033 | Say when the selected profile is not applied | done |
 | T-024 | Edit filters and preamp in the EQ table | done |
 | T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | done |
-| T-028 | Save theme and accent; only one running copy | review |
-| T-025 | Import/export APO text, Peace preset import | todo |
+| T-028 | Save theme and accent; only one running copy | done |
+| T-025 | Import an EQ from an Equalizer APO text file | review |
+| T-035 | Export a profile as APO text; import `.peace` files (FR-27, FR-28) | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-028, then T-025 (needs a card).
+M2: review T-025, then T-035 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
