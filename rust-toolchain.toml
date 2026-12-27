@@ -1,0 +1,5 @@
+# The only place with the Rust version; CI installs it from here. Update it on purpose.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["rustfmt", "clippy", "rust-analyzer"]

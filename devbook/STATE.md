@@ -61,4 +61,4 @@ ADR-001, ADR-002, ADR-003 accepted.
 
 ## Environment notes
 - Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. UAC is on, so a normal process is not elevated.
-- Toolchain: rustc/cargo 1.100.1 (x86_64-pc-windows-msvc), rust-analyzer, VS Build Tools 2022 17.14 (MSVC 14.44), Windows SDK 10.0.26100, Node 26.15.1, pnpm 12.30.1. Restart VS Code after installing tools (PATH).
+- Toolchain: Rust 1.101.0 (x86_64-pc-windows-msvc) with rust-analyzer, pinned in `rust-toolchain.toml` for this machine and CI; update it on purpose, not automatically. VS Build Tools 2022 17.14 (MSVC 14.44), Windows SDK 10.0.26100, Node 26.15.1, pnpm 12.30.1. Restart VS Code after installing tools (PATH).
