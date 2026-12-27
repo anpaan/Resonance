@@ -9,11 +9,14 @@
 
   interface Props {
     profile: EqProfile
+    /** Index of the selected filter. */
+    selected: number | null
+    onselect: (index: number | null) => void
     /** The last row was removed while it had the focus. */
     onlastremoved: () => void
   }
 
-  let { profile, onlastremoved }: Props = $props()
+  let { profile, selected, onselect, onlastremoved }: Props = $props()
 
   const kindLabels: Record<EqFilterKind, string> = {
     pk: 'Peak',
@@ -37,6 +40,7 @@
 
   async function remove(index: number): Promise<void> {
     editProfile((old) => removeFilter(old, index))
+    onselect(null)
     await tick()
     // The rows moved up: the next one now has this index.
     if (index < profile.filters.length) removers[index]?.focus()
@@ -58,7 +62,10 @@
   </thead>
   <tbody>
     {#each profile.filters as filter, i (i)}
-      <tr class={{ off: !filter.enabled }}>
+      <tr
+        class={{ off: !filter.enabled, selected: i === selected }}
+        onfocusin={() => onselect(i)}
+      >
         <td class="on">
           <input
             type="checkbox"
@@ -187,6 +194,10 @@
   .remove {
     width: 40px;
     text-align: right;
+  }
+
+  .selected {
+    background: var(--accent-soft);
   }
 
   .off td {

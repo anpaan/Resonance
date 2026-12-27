@@ -1,7 +1,16 @@
 // Editing an EQ profile: reading and stepping numbers, and changes to a profile.
 // A change returns a new profile, or the same object if nothing changes.
 import type { EqFilter, EqProfile } from './api.ts'
-import { hasGain } from './eq-curve.ts'
+import {
+  dbToY,
+  filterPoint,
+  hasGain,
+  MAX_HZ,
+  MIN_HZ,
+  xToFreq,
+  yToDb,
+  type Plot,
+} from './eq-curve.ts'
 
 export type NumberKind = 'fc' | 'gain' | 'q' | 'preamp'
 
@@ -43,6 +52,8 @@ function fit(value: number, kind: NumberKind): number {
 
 /** Reads what the user typed. `null` if it is not a number or out of range. */
 export function readNumber(text: string, kind: NumberKind): number | null {
+  // "10,000" can mean 10000 or 10.000. With "k" only the second one makes sense.
+  if (kind === 'fc' && /,\d{3}(?!\d)/.test(text) && !/k/i.test(text)) return null
   const plain = text.trim().toLowerCase().replace(/[−–]/, '-').replace(',', '.')
   const match = /^([+-]?)\s*(\d+\.?\d*|\.\d+)\s*([a-z]*)$/.exec(plain)
   if (!match) return null
@@ -58,6 +69,40 @@ export function stepNumber(value: number, kind: NumberKind, way: 1 | -1, big: bo
   const steps = way * (big ? 10 : 1)
   if (kind === 'fc') return fit(value * 2 ** (steps / 24), kind)
   return fit(value + steps * (kind === 'q' ? 0.05 : 0.1), kind)
+}
+
+/**
+ * The values of a filter whose point was dragged by `dx` and `dy` pixels from where it was.
+ * A direction without a move keeps its value, even one that is not rounded.
+ */
+export function dragFilter(
+  filter: EqFilter,
+  dx: number,
+  dy: number,
+  plot: Plot,
+): Pick<EqFilter, 'fc' | 'gain_db'> {
+  let { fc, gain_db } = filter
+  // Below 20 Hz the point is at the left edge, and moving further left must not raise it.
+  if (dx > 0 || (dx < 0 && fc > MIN_HZ)) {
+    const freq = xToFreq(filterPoint(filter, plot).x + dx, plot.width)
+    fc = Number(Math.min(Math.max(freq, MIN_HZ), MAX_HZ).toPrecision(3))
+  }
+  if (dy !== 0 && hasGain(filter)) {
+    // From the gain itself: its point can be at the edge of the plot.
+    const gain = yToDb(dbToY(gain_db, plot) + dy, plot)
+    gain_db = fit(Number(gain.toFixed(1)), 'gain')
+  }
+  return { fc, gain_db }
+}
+
+/** Q after turning the mouse wheel, up for more than 0. Not rounded, so that turns add up. */
+export function turnQ(q: number, notches: number): number {
+  const { min, max } = LIMITS.q
+  return Math.min(Math.max(q * 1.1 ** notches, min), max)
+}
+
+export function roundQ(q: number): number {
+  return round(q, 'q')
 }
 
 /** Adds a filter at the end that does not change the sound. */

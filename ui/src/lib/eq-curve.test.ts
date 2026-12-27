@@ -6,6 +6,7 @@ import {
   dbTickLabel,
   dbTicks,
   dbToY,
+  filterPoint,
   formatDb,
   formatFreq,
   formatQ,
@@ -14,6 +15,8 @@ import {
   hasGain,
   linePath,
   rangeDb,
+  xToFreq,
+  yToDb,
 } from './eq-curve.ts'
 
 const PLOT = { width: 300, height: 240, range: 12 }
@@ -42,6 +45,28 @@ test('puts 0 dB in the middle and gain above it', () => {
   assert.equal(dbToY(12, PLOT), 0)
   assert.equal(dbToY(0, PLOT), 120)
   assert.equal(dbToY(-12, PLOT), 240)
+})
+
+test('turns pixels back into values', () => {
+  for (const freq of [20, 105, 1000, 20_000]) near(xToFreq(freqToX(freq, 300), 300) / freq, 1)
+  for (const db of [12, 3.3, 0, -12, -20]) near(yToDb(dbToY(db, PLOT), PLOT), db)
+})
+
+test('puts the point of a filter at its frequency and gain', () => {
+  const point = filterPoint(filter({ fc: 200, gain_db: 6 }), PLOT)
+  near(point.x, 100)
+  near(point.y, 60)
+})
+
+test('puts a low or high pass at 0 dB', () => {
+  assert.equal(filterPoint(filter({ kind: 'lp', gain_db: 6 }), PLOT).y, 120)
+  assert.equal(filterPoint(filter({ kind: 'hp', gain_db: 6 }), PLOT).y, 120)
+})
+
+test('keeps points beyond the plot at its edge', () => {
+  assert.equal(filterPoint(filter({ fc: 10 }), PLOT).x, 0)
+  assert.equal(filterPoint(filter({ gain_db: 20 }), PLOT).y, 0)
+  assert.equal(filterPoint(filter({ gain_db: -20 }), PLOT).y, 240)
 })
 
 test('has lines from edge to edge, one of them at 0', () => {

@@ -112,10 +112,7 @@ impl Open {
     /// The text that APO must have now.
     fn text(&self) -> Result<String, String> {
         match self.store.selected_profile() {
-            Some(profile) if !self.store.bypass() => ::eq::apo::write(profile).map_err(|error| {
-                log::error!("the EQ profile cannot be written: {error}");
-                format!("The EQ was not applied: {error}.")
-            }),
+            Some(profile) if !self.store.bypass() => profile_text(profile),
             _ => Ok(::eq::apo::BYPASS_TEXT.into()),
         }
     }
@@ -174,6 +171,28 @@ impl Open {
         }
         Ok(self.view())
     }
+
+    /// Writes a profile that is not saved, if the saved one with its id is in effect.
+    ///
+    /// Changes nothing here: a save follows, and its result is the one that counts.
+    fn preview(
+        &self,
+        profile: &EqProfile,
+        write: impl FnOnce(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        check(profile).map_err(|error| format!("The EQ was not applied: the {error}."))?;
+        if self.store.bypass() || profile.id != self.store.selected() {
+            return Ok(());
+        }
+        write(&profile_text(profile)?)
+    }
+}
+
+fn profile_text(profile: &EqProfile) -> Result<String, String> {
+    ::eq::apo::write(profile).map_err(|error| {
+        log::error!("the EQ profile cannot be written: {error}");
+        format!("The EQ was not applied: {error}.")
+    })
 }
 
 /// Locks the profiles, opens them if needed, and runs `f`. Take `eq_setup::WriteLock` only
@@ -256,6 +275,18 @@ pub async fn eq_bypass(app: AppHandle, on: bool) -> Result<EqProfiles, String> {
     run(app, Action::Bypass(on)).await
 }
 
+/// Lets the sound follow while a value is dragged. Only `eq_save` keeps the values.
+#[tauri::command]
+pub async fn eq_preview(app: AppHandle, profile: EqProfile) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with(&app, |open| {
+            open.preview(&profile, |text| eq_setup::write_active(&app, text))
+        })
+    })
+    .await
+    .map_err(|_| "The EQ was not applied.".to_string())?
+}
+
 /// Takes a whole profile, so that it also works for one that is not saved. Does not use the store.
 #[tauri::command(async)]
 pub fn eq_response(profile: EqProfile) -> Result<EqResponse, String> {
@@ -336,6 +367,11 @@ mod tests {
             let apo = &self.apo;
             self.open
                 .run(action, |text| write_if_connected(Some(apo), text))
+        }
+
+        fn preview(&self, profile: &EqProfile) -> Result<(), String> {
+            self.open
+                .preview(profile, |text| write_if_connected(Some(&self.apo), text))
         }
 
         /// Starts the app again.
@@ -671,6 +707,68 @@ mod tests {
             Err("Not saved: the gain is out of range.".into())
         );
         assert_eq!(f.active(), "old text");
+    }
+
+    #[test]
+    fn a_preview_writes_only_active_txt() {
+        let mut f = Fixture::connected("preview");
+        f.run(select("2")).unwrap();
+        let view = f.open.view();
+        let saved = fs::read(f.eq_json()).unwrap();
+
+        f.preview(&loud(3.0)).unwrap();
+        assert_eq!(f.active(), LOUD_TEXT.replace("Gain 6.0", "Gain 3.0"));
+        assert_eq!(f.open.view(), view);
+        assert_eq!(fs::read(f.eq_json()).unwrap(), saved);
+
+        // The next start goes back to the saved profile.
+        f.start();
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_preview_of_a_profile_that_is_not_in_effect_writes_nothing() {
+        let mut f = Fixture::connected("preview-not-in-effect");
+        // "Flat" is selected.
+        f.preview(&loud(3.0)).unwrap();
+        assert_eq!(f.active(), "old text");
+
+        f.run(select("2")).unwrap();
+        f.run(Action::Bypass(true)).unwrap();
+        f.preview(&loud(3.0)).unwrap();
+        assert_eq!(f.active(), BYPASS_TEXT);
+    }
+
+    #[test]
+    fn a_preview_rejects_bad_values() {
+        let mut f = Fixture::connected("preview-bad");
+        f.run(select("2")).unwrap();
+        assert_eq!(
+            f.preview(&loud(31.0)),
+            Err("The EQ was not applied: the gain is out of range.".into())
+        );
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_preview_leaves_the_messages_alone() {
+        let mut f = Fixture::unapplied_start("preview-unapplied");
+        let flat = f.open.store.selected_profile().unwrap().clone();
+        f.preview(&flat).unwrap();
+        assert_eq!(f.active(), FLAT_TEXT);
+        assert!(f.unapplied());
+
+        // A failed write.
+        fs::remove_file(f.tmp.active()).unwrap();
+        fs::create_dir(f.tmp.active()).unwrap();
+        assert!(f.preview(&flat).is_err());
+        assert_eq!(f.open.view().apply_error, None);
+
+        // A write that works does not hide an earlier failure.
+        assert!(f.run(select("1")).unwrap().apply_error.is_some());
+        fs::remove_dir(f.tmp.active()).unwrap();
+        f.preview(&flat).unwrap();
+        assert!(f.open.view().apply_error.is_some());
     }
 
     #[test]
