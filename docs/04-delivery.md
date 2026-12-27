@@ -37,7 +37,8 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-024 | Edit filters and preamp in the EQ table |
 | T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging |
 | T-028 | Save app settings (theme, accent) |
-| T-025 | Import/export APO text, Peace preset import |
+| T-025 | Import an EQ from an Equalizer APO text file |
+| T-035 | Export a profile as APO text; import `.peace` files (FR-27, FR-28) |
 
 ## M3 — AutoEQ
 | ID | Task |

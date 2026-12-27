@@ -122,6 +122,15 @@ impl Data {
             .ok_or(Error::NoSuchProfile)
     }
 
+    /// Adds the profile at the end and returns its new id.
+    fn push(&mut self, mut profile: EqProfile) -> Result<String> {
+        let id = self.next_id.to_string();
+        self.next_id = self.next_id.checked_add(1).ok_or(Error::NoIdsLeft)?;
+        profile.id = id.clone();
+        self.profiles.push(profile);
+        Ok(id)
+    }
+
     fn check(&self) -> std::result::Result<(), Damage> {
         if self.profiles.is_empty() {
             return Err(Damage::NoProfiles);
@@ -243,10 +252,18 @@ impl EqStore {
                     filters: Vec::new(),
                 },
             };
-            profile.id = data.next_id.to_string();
             profile.name = name;
-            data.next_id = data.next_id.checked_add(1).ok_or(Error::NoIdsLeft)?;
-            data.profiles.push(profile);
+            data.push(profile)?;
+            Ok(())
+        })
+    }
+
+    /// Adds a profile with its values at the end and selects it, in one save. It gets a new id.
+    pub fn add_selected(&mut self, mut profile: EqProfile) -> Result<()> {
+        profile.name = clean_name(&profile.name)?;
+        check_values(&profile)?;
+        self.change(|data| {
+            data.selected = data.push(profile)?;
             Ok(())
         })
     }
@@ -589,6 +606,50 @@ mod tests {
 
         let error = rejected(&tmp, &mut store, |s| s.create("C", Some("9")));
         assert!(matches!(error, Error::NoSuchProfile));
+    }
+
+    /// The id must be ignored.
+    fn imported(name: &str) -> EqProfile {
+        EqProfile {
+            id: "1".into(),
+            name: name.into(),
+            preamp_db: -6.2,
+            auto_preamp: false,
+            filters: vec![PK],
+        }
+    }
+
+    #[test]
+    fn add_selected_adds_the_values_and_selects() {
+        let tmp = TempDir::new();
+        let mut store = three(&tmp);
+        store.add_selected(imported(" Peace ")).unwrap();
+        assert_eq!(ids(&store), ["1", "2", "3", "4"]);
+        let expected = EqProfile {
+            id: "4".into(),
+            ..imported("Peace")
+        };
+        assert_eq!(store.selected_profile(), Some(&expected));
+        assert_eq!(tmp.open().data, store.data);
+    }
+
+    #[test]
+    fn a_failed_add_selected_changes_nothing() {
+        let tmp = TempDir::new();
+        let mut store = three(&tmp);
+        let error = rejected(&tmp, &mut store, |s| s.add_selected(imported(" ")));
+        assert!(matches!(error, Error::BadName));
+        let bad = EqProfile {
+            preamp_db: 13.0,
+            ..imported("A")
+        };
+        let error = rejected(&tmp, &mut store, |s| s.add_selected(bad));
+        assert!(matches!(error, Error::OutOfRange(_)));
+
+        let reader = hold(&tmp.file());
+        let error = rejected(&tmp, &mut store, |s| s.add_selected(imported("A")));
+        assert!(matches!(error, Error::Save { .. }));
+        drop(reader);
     }
 
     #[test]

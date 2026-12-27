@@ -3,11 +3,13 @@ import {
   eqBypass,
   eqCreate,
   eqDelete,
+  eqImport,
   eqPreview,
   eqProfiles,
   eqResponse,
   eqSave,
   eqSelect,
+  type EqPicked,
   type EqProfile,
   type EqProfiles,
   type EqResponse,
@@ -220,12 +222,17 @@ async function takeBackPreview(id: string): Promise<void> {
   }
 }
 
-// The next three are for forms. They return an empty text if it worked, and otherwise why not;
+// The next four are for forms. They return an empty text if it worked, and otherwise why not;
 // that text is not in `profiles.error`.
 
 /** Adds an empty profile and selects it. */
 export function createProfile(name: string): Promise<string> {
   return change(() => addAndSelect(name), true)
+}
+
+/** Adds what a file has and selects it. */
+export function importProfile(name: string, picked: EqPicked): Promise<string> {
+  return change(() => eqImport(name, picked), true)
 }
 
 export function renameProfile(id: string, name: string): Promise<string> {

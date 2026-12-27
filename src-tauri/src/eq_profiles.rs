@@ -10,7 +10,7 @@ use std::{
 
 use ::eq::{
     response::{curve, effective_preamp_db, CurvePoint, CURVE_POINTS},
-    EqProfile, OutOfRange,
+    EqProfile, Filter, OutOfRange,
 };
 use serde::Serialize;
 use settings::{EqStore, Error, Problem, NAME_MAX_CHARS};
@@ -53,7 +53,12 @@ pub struct EqResponse {
 }
 
 enum Action {
-    Create { name: String, from: Option<String> },
+    Create {
+        name: String,
+        from: Option<String>,
+    },
+    /// Adds the profile and selects it. Its id is ignored.
+    Import(EqProfile),
     Save(EqProfile),
     Delete(String),
     Select(String),
@@ -150,6 +155,7 @@ impl Open {
         let active = !store.bypass();
         let (result, apply) = match action {
             Action::Create { name, from } => (store.create(&name, from.as_deref()), false),
+            Action::Import(profile) => (store.add_selected(profile), active),
             Action::Save(profile) => {
                 let apply = active && profile.id == store.selected();
                 (store.save(profile), apply)
@@ -255,6 +261,27 @@ pub async fn eq_create(
     run(app, Action::Create { name, from }).await
 }
 
+/// Adds what `eq_import_pick` found and selects it. Without a preamp it gets the automatic one.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn eq_import(
+    app: AppHandle,
+    name: String,
+    preamp_db: Option<f64>,
+    filters: Vec<Filter>,
+) -> Result<EqProfiles, String> {
+    run(app, import(name, preamp_db, filters)).await
+}
+
+fn import(name: String, preamp_db: Option<f64>, filters: Vec<Filter>) -> Action {
+    Action::Import(EqProfile {
+        id: String::new(),
+        name,
+        preamp_db: preamp_db.unwrap_or(0.0),
+        auto_preamp: preamp_db.is_none(),
+        filters,
+    })
+}
+
 #[tauri::command]
 pub async fn eq_save(app: AppHandle, profile: EqProfile) -> Result<EqProfiles, String> {
     run(app, Action::Save(profile)).await
@@ -333,7 +360,7 @@ mod tests {
     use std::fs;
 
     use ::apo::ApoConfig;
-    use ::eq::{apo::BYPASS_TEXT, Filter, FilterKind};
+    use ::eq::{apo::BYPASS_TEXT, FilterKind};
     use serde_json::json;
 
     use super::*;
@@ -475,6 +502,48 @@ mod tests {
         fs::write(f.tmp.active(), "marker").unwrap();
         f.run(Action::Delete("3".into())).unwrap();
         assert_eq!(f.active(), "marker");
+    }
+
+    #[test]
+    fn an_import_is_selected_and_sounds_like_the_file() {
+        let mut f = Fixture::connected("import");
+        let read = |text: &str| {
+            let parsed = ::eq::apo::parse(text);
+            import("File".into(), parsed.preamp_db, parsed.filters)
+        };
+        let view = f.run(read(LOUD_TEXT)).unwrap();
+        assert_eq!(view.selected, "3");
+        assert!(!view.profiles[2].auto_preamp);
+        assert_eq!(f.active(), LOUD_TEXT);
+
+        // Without a preamp: the automatic one.
+        let (_, filters) = LOUD_TEXT.split_once('\n').unwrap();
+        let view = f.run(read(&filters.replace("6.0", "9.0"))).unwrap();
+        assert!(view.profiles[3].auto_preamp);
+        assert!(f.active().starts_with("Preamp: -9.0 dB\n"));
+    }
+
+    #[test]
+    fn an_import_while_bypassed_is_not_heard() {
+        let mut f = Fixture::connected("import-bypassed");
+        f.run(Action::Bypass(true)).unwrap();
+        let view = f
+            .run(import("File".into(), Some(-6.0), loud(6.0).filters))
+            .unwrap();
+        assert!(view.bypass && view.selected == "3");
+        assert_eq!(f.active(), BYPASS_TEXT);
+        f.run(Action::Bypass(false)).unwrap();
+        assert_eq!(f.active(), LOUD_TEXT);
+    }
+
+    #[test]
+    fn a_failed_import_changes_nothing() {
+        let mut f = Fixture::connected("import-failed");
+        let before = f.open.view();
+        let bad = import("File".into(), Some(13.0), Vec::new());
+        assert!(f.run(bad).is_err());
+        assert_eq!(f.open.view(), before);
+        assert_eq!(f.active(), "old text");
     }
 
     #[test]

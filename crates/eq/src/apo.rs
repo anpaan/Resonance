@@ -33,6 +33,10 @@ pub enum SkipReason {
     BadNumber(Field),
     #[error(transparent)]
     OutOfRange(#[from] OutOfRange),
+    #[error("only for some devices")]
+    SomeDevices,
+    #[error("only for some channels")]
+    SomeChannels,
     #[error("not a valid Equalizer APO line")]
     Malformed,
 }
@@ -47,8 +51,8 @@ pub struct SkippedLine {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ParsedEq {
-    /// Sum of the accepted `Preamp:` lines, 0 if there are none.
-    pub preamp_db: f64,
+    /// Sum of the accepted `Preamp:` lines, `None` if there are none.
+    pub preamp_db: Option<f64>,
     pub filters: Vec<Filter>,
     pub skipped: Vec<SkippedLine>,
 }
@@ -114,15 +118,18 @@ fn format_q(q: f64) -> String {
 }
 
 /// Reads APO text. Lines that cannot be used are listed in `skipped`, never dropped silently.
+///
+/// A `Device:` or `Channel:` line is not listed itself, but each preamp and filter that it limits.
 pub fn parse(text: &str) -> ParsedEq {
     let mut parsed = ParsedEq::default();
+    let mut limits = Limits::default();
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        if let Err(reason) = parsed.add_line(trimmed) {
+        if let Err(reason) = parsed.add_line(trimmed, &mut limits) {
             parsed.skipped.push(SkippedLine {
                 line: i + 1,
                 text: trimmed.to_owned(),
@@ -134,15 +141,15 @@ pub fn parse(text: &str) -> ParsedEq {
 }
 
 impl ParsedEq {
-    fn add_line(&mut self, line: &str) -> Result<(), SkipReason> {
-        match parse_line(line)? {
+    fn add_line(&mut self, line: &str, limits: &mut Limits) -> Result<(), SkipReason> {
+        match parse_line(line, limits)? {
             Line::Preamp(db) => {
-                let sum = self.preamp_db + db;
+                let sum = self.preamp_db.unwrap_or(0.0) + db;
                 check_preamp(sum)?;
-                self.preamp_db = sum;
+                self.preamp_db = Some(sum);
             }
             Line::Filter(filter) => self.filters.push(filter),
-            Line::EmptySlot => {}
+            Line::Nothing => {}
         }
         Ok(())
     }
@@ -151,20 +158,54 @@ impl ParsedEq {
 enum Line {
     Preamp(f64),
     Filter(Filter),
-    /// A `None` filter.
-    EmptySlot,
+    /// Adds no EQ: a `None` filter, `Device:` or `Channel:`.
+    Nothing,
 }
 
-fn parse_line(line: &str) -> Result<Line, SkipReason> {
+/// What the last `Device:` and `Channel:` lines say about the lines after them.
+#[derive(Default)]
+struct Limits {
+    some_devices: bool,
+    some_channels: bool,
+}
+
+impl Limits {
+    /// Our profiles are for all devices and channels, so limited lines cannot be used.
+    fn check(&self) -> Result<(), SkipReason> {
+        if self.some_devices {
+            Err(SkipReason::SomeDevices)
+        } else if self.some_channels {
+            Err(SkipReason::SomeChannels)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn parse_line(line: &str, limits: &mut Limits) -> Result<Line, SkipReason> {
     let (command, value) = line.split_once(':').ok_or(SkipReason::Malformed)?;
     let command = command.trim();
+    let is_limited = !value.trim().eq_ignore_ascii_case("all");
+    if command.eq_ignore_ascii_case("Device") {
+        limits.some_devices = is_limited;
+        return Ok(Line::Nothing);
+    }
+    if command.eq_ignore_ascii_case("Channel") {
+        limits.some_channels = is_limited;
+        return Ok(Line::Nothing);
+    }
     if command.eq_ignore_ascii_case("Preamp") {
+        limits.check()?;
         return parse_preamp(value).map(Line::Preamp);
     }
     let is_filter = strip_prefix_ignore_case(command, "Filter")
         .is_some_and(|number| number.trim().chars().all(|c| c.is_ascii_digit()));
     if is_filter {
-        parse_filter(value)
+        match parse_filter(value) {
+            Ok(Line::Nothing) => Ok(Line::Nothing),
+            // The limit is the reason that matters, also for a filter with other problems.
+            filter => limits.check().and(filter),
+        }
     } else {
         Err(SkipReason::UnsupportedCommand(command.to_owned()))
     }
@@ -197,7 +238,7 @@ fn parse_filter(value: &str) -> Result<Line, SkipReason> {
         "HSC" => FilterKind::Hsc,
         "LP" | "LPQ" => FilterKind::Lp,
         "HP" | "HPQ" => FilterKind::Hp,
-        "NONE" => return Ok(Line::EmptySlot),
+        "NONE" => return Ok(Line::Nothing),
         "LS" | "HS" => return Err(SkipReason::CornerShelf),
         "" => return Err(SkipReason::Malformed),
         _ => return Err(SkipReason::UnsupportedType(kind_text.to_owned())),
@@ -383,7 +424,7 @@ mod tests {
         for (preamp, text) in [(-60.0, "Preamp: -60.0 dB\n"), (12.0, "Preamp: 12.0 dB\n")] {
             assert_eq!(write(&profile(preamp, vec![])).unwrap(), text);
             let parsed = parse(text);
-            assert_eq!(parsed.preamp_db, preamp);
+            assert_eq!(parsed.preamp_db, Some(preamp));
             assert_eq!(parsed.skipped, []);
         }
         for preamp in [-60.01, 12.01, f64::NAN, f64::INFINITY] {
@@ -436,7 +477,7 @@ mod tests {
             assert!((before.fc - after.fc).abs() < 0.051, "{before:?} {after:?}");
         }
         assert_eq!(
-            write(&profile(parsed.preamp_db, parsed.filters)).unwrap(),
+            write(&profile(parsed.preamp_db.unwrap(), parsed.filters)).unwrap(),
             first
         );
     }
@@ -444,7 +485,11 @@ mod tests {
     #[test]
     fn bypass_text_is_only_a_zero_preamp() {
         assert_eq!(BYPASS_TEXT.trim_end(), "Preamp: 0 dB");
-        assert_eq!(parse(BYPASS_TEXT), ParsedEq::default());
+        let zero = ParsedEq {
+            preamp_db: Some(0.0),
+            ..ParsedEq::default()
+        };
+        assert_eq!(parse(BYPASS_TEXT), zero);
     }
 
     #[test]
@@ -462,7 +507,7 @@ mod tests {
              Filter 9: ON PK Fc 8991 Hz Gain 0.6 dB Q 6.00\n\
              Filter 10: ON HSC Fc 10000 Hz Gain -1.3 dB Q 0.70\n",
         );
-        assert_eq!(parsed.preamp_db, -6.2);
+        assert_eq!(parsed.preamp_db, Some(-6.2));
         assert_eq!(parsed.skipped, []);
         assert_eq!(parsed.filters.len(), 10);
         assert_eq!(parsed.filters[0], filter(FilterKind::Lsc, 105.0, 5.5, 0.7));
@@ -524,7 +569,7 @@ mod tests {
             "\u{feff}Preamp: -6,5 dB\r\n\r\n# Filter 9: comment\r\n   \r\n\
              Filter 1: ON PK Fc 100 Hz Gain 1.0 dB Q 1\r\nInclude: other.txt\r\n",
         );
-        assert_eq!(parsed.preamp_db, -6.5);
+        assert_eq!(parsed.preamp_db, Some(-6.5));
         assert_eq!(parsed.filters, [filter(FilterKind::Pk, 100.0, 1.0, 1.0)]);
         assert_eq!(
             parsed.skipped,
@@ -539,7 +584,7 @@ mod tests {
     #[test]
     fn several_preamps_add_up() {
         let parsed = parse("Preamp: -6 dB\nPreamp: 1.5 dB\n");
-        assert_eq!(parsed.preamp_db, -4.5);
+        assert_eq!(parsed.preamp_db, Some(-4.5));
     }
 
     #[test]
@@ -548,7 +593,7 @@ mod tests {
             let parsed = parse(&format!(
                 "Preamp: {first} dB\nPreamp: {second} dB\nPreamp: -1 dB"
             ));
-            assert_eq!(parsed.preamp_db, first - 1.0);
+            assert_eq!(parsed.preamp_db, Some(first - 1.0));
             assert_eq!(parsed.skipped.len(), 1);
             assert_eq!(parsed.skipped[0].line, 2);
             assert_eq!(
@@ -604,8 +649,6 @@ mod tests {
                 "Filter 1: ON NO Fc 100 Hz Q 30",
                 UnsupportedType("NO".into()),
             ),
-            ("Device: all", UnsupportedCommand("Device".into())),
-            ("Channel: L", UnsupportedCommand("Channel".into())),
             ("FilterCurve: x", UnsupportedCommand("FilterCurve".into())),
             ("Filter 1: ON PK Gain 3 dB Q 1", Missing(Field::Fc)),
             ("Filter 1: ON PK Fc 100 Gain 3 dB Q 1", Missing(Field::Fc)),
@@ -636,7 +679,7 @@ mod tests {
         ] {
             let parsed = parse(&format!("\n{line}\nPreamp: -1 dB"));
             assert_eq!(parsed.filters, [], "{line}");
-            assert_eq!(parsed.preamp_db, -1.0, "{line}");
+            assert_eq!(parsed.preamp_db, Some(-1.0), "{line}");
             assert_eq!(
                 parsed.skipped,
                 [SkippedLine {
@@ -646,6 +689,79 @@ mod tests {
                 }]
             );
         }
+    }
+
+    #[test]
+    fn a_missing_preamp_is_not_a_preamp_of_zero() {
+        let line = "Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1";
+        assert_eq!(parse(line).preamp_db, None);
+        assert_eq!(parse(&format!("Preamp: 0 dB\n{line}")).preamp_db, Some(0.0));
+        // Out of range, so it is skipped.
+        assert_eq!(parse(&format!("Preamp: -61 dB\n{line}")).preamp_db, None);
+    }
+
+    /// The numbers and reasons of the skipped lines.
+    fn skipped(parsed: &ParsedEq) -> Vec<(usize, SkipReason)> {
+        let skipped = parsed.skipped.iter();
+        skipped.map(|s| (s.line, s.reason.clone())).collect()
+    }
+
+    #[test]
+    fn lines_for_all_devices_and_channels_are_used() {
+        let parsed = parse(
+            "Device: all\nChannel: all\nPreamp: -3 dB\nchannel : ALL \n\
+             Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1",
+        );
+        assert_eq!(parsed.preamp_db, Some(-3.0));
+        assert_eq!(parsed.filters.len(), 1);
+        assert_eq!(parsed.skipped, []);
+    }
+
+    #[test]
+    fn lines_for_some_channels_or_devices_are_skipped() {
+        use SkipReason::*;
+        for (command, value, reason) in [
+            ("Channel", "L", SomeChannels),
+            ("Channel", "L R", SomeChannels),
+            ("Channel", "", SomeChannels),
+            ("Device", "Headphones; Speakers", SomeDevices),
+        ] {
+            let parsed = parse(&format!(
+                "Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1\n\
+                 {command}: {value}\n\
+                 Preamp: -6 dB\n\
+                 Filter 2: ON PK Fc 200 Hz Gain 1 dB Q 1\n\
+                 Filter 3: ON LS Fc 200 Hz Gain 1 dB\n\
+                 Filter 4: ON None\n\
+                 Include: x.txt\n\
+                 {command}: all\n\
+                 Preamp: -1 dB\n\
+                 Filter 5: ON PK Fc 300 Hz Gain 1 dB Q 1"
+            ));
+            assert_eq!(parsed.preamp_db, Some(-1.0));
+            let fcs: Vec<_> = parsed.filters.iter().map(|f| f.fc).collect();
+            assert_eq!(fcs, [100.0, 300.0]);
+            assert_eq!(
+                skipped(&parsed),
+                [
+                    (3, reason.clone()),
+                    (4, reason.clone()),
+                    (5, reason),
+                    (7, UnsupportedCommand("Include".into())),
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn devices_and_channels_are_limited_separately() {
+        use SkipReason::*;
+        let parsed = parse(
+            "Device: Headphones\nChannel: L\nPreamp: -1 dB\nDevice: all\nPreamp: -2 dB\n\
+             Channel: all\nPreamp: -4 dB",
+        );
+        assert_eq!(parsed.preamp_db, Some(-4.0));
+        assert_eq!(skipped(&parsed), [(3, SomeDevices), (5, SomeChannels)]);
     }
 
     #[test]

@@ -1,11 +1,13 @@
-<!-- New, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
+<!-- New, Import, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte'
-  import type { EqProfile } from './api'
+  import { eqImportPick, type EqPicked, type EqProfile } from './api'
+  import { formatDb } from './eq-curve'
   import {
     createProfile,
     deleteProfile,
     duplicateProfile,
+    importProfile,
     renameProfile,
     reportError,
   } from './profiles.svelte'
@@ -19,11 +21,12 @@
     header: Snippet<[Snippet]>
   }
 
-  interface Panel {
-    kind: 'new' | 'rename' | 'delete'
+  type Panel = {
     /** The profile that was selected when it opened. */
     id: string
-  }
+  } & ({ kind: 'new' | 'rename' | 'delete' } | { kind: 'import'; picked: EqPicked })
+
+  const SKIPPED_SHOWN = 5
 
   let { profile, last, header }: Props = $props()
 
@@ -32,6 +35,11 @@
   let name = $state('')
   let error = $state('')
   let saving = false
+  /** The file dialog is open, or its file is being read. */
+  let picking = false
+  /** Why there is nothing to import. Not in `profiles.error`, which a refresh clears. */
+  let pickError = $state('')
+  let destroyed = false
 
   let root = $state<HTMLElement>()
   let trigger = $state<HTMLButtonElement>()
@@ -44,7 +52,10 @@
     if (panel && panel.id !== profile.id) void closePanel()
   })
 
-  onDestroy(() => (panel = null))
+  onDestroy(() => {
+    panel = null
+    destroyed = true
+  })
 
   /** Only if the focused element is gone: the user may have moved on to another one. */
   async function giveFocusBack(): Promise<void> {
@@ -107,13 +118,13 @@
     setTimeout(() => void giveFocusBack())
   }
 
-  async function openPanel(kind: Panel['kind']): Promise<void> {
+  async function openPanel(next: Panel, suggested = profile.name): Promise<void> {
     open = false
-    panel = { kind, id: profile.id }
-    name = kind === 'new' ? 'New profile' : profile.name
-    error = ''
+    panel = next
+    name = suggested
+    error = pickError = ''
     await tick()
-    if (kind === 'delete') {
+    if (next.kind === 'delete') {
       cancel?.focus()
     } else {
       field?.focus()
@@ -126,15 +137,43 @@
     await giveFocusBack()
   }
 
+  async function pickFile(): Promise<void> {
+    void closeMenu()
+    if (picking) return
+    picking = true
+    panel = null
+    pickError = ''
+    try {
+      const picked = await eqImportPick()
+      if (picked && !destroyed) {
+        await openPanel({ kind: 'import', id: profile.id, picked }, picked.name)
+      }
+    } catch (reason) {
+      if (destroyed) reportError(String(reason))
+      else pickError = String(reason)
+    } finally {
+      picking = false
+    }
+  }
+
+  function found({ filters, preamp_db }: EqPicked): string {
+    const count = filters.length === 1 ? '1 filter' : `${filters.length || 'No'} filters`
+    const preamp = preamp_db === null ? 'automatic preamp' : `preamp ${formatDb(preamp_db)}`
+    return `${count}, ${preamp}`
+  }
+
   function duplicate(): void {
     void closeMenu()
     void duplicateProfile(profile.id)
   }
 
-  function run({ kind, id }: Panel): Promise<string> {
-    switch (kind) {
+  function run(current: Panel): Promise<string> {
+    const { id } = current
+    switch (current.kind) {
       case 'new':
         return createProfile(name)
+      case 'import':
+        return importProfile(name, current.picked)
       case 'rename':
         return renameProfile(id, name)
       case 'delete':
@@ -200,10 +239,11 @@
         bind:this={list}
         onkeydown={onmenukey}
       >
-        {@render item('New', () => void openPanel('new'))}
-        {@render item('Rename', () => void openPanel('rename'))}
+        {@render item('New', () => void openPanel({ kind: 'new', id: profile.id }, 'New profile'))}
+        {@render item('Import…', () => void pickFile())}
+        {@render item('Rename', () => void openPanel({ kind: 'rename', id: profile.id }))}
         {@render item('Duplicate', duplicate)}
-        {@render item('Delete', () => void openPanel('delete'), last)}
+        {@render item('Delete', () => void openPanel({ kind: 'delete', id: profile.id }), last)}
       </div>
     {/if}
   </div>
@@ -213,14 +253,38 @@
   <button type="button" role="menuitem" tabindex="-1" {disabled} {onclick}>{label}</button>
 {/snippet}
 
+{#snippet file(picked: EqPicked)}
+  <div class="found" id="import-found">
+    <p>{found(picked)}</p>
+    {#if picked.skipped.length > 0}
+      <p>{picked.skipped.length === 1 ? '1 line' : `${picked.skipped.length} lines`} cannot be used:</p>
+      <ul>
+        {#each picked.skipped.slice(0, SKIPPED_SHOWN) as { line, reason } (line)}
+          <li>Line {line}: {reason}</li>
+        {/each}
+        {#if picked.skipped.length > SKIPPED_SHOWN}
+          <li>and {picked.skipped.length - SKIPPED_SHOWN} more</li>
+        {/if}
+      </ul>
+    {/if}
+  </div>
+{/snippet}
+
 {@render header(menu)}
+
+{#if pickError}
+  <p class="pick-error" role="alert">{pickError}</p>
+{/if}
 
 {#if panel}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form
-    aria-label={{ new: 'New profile', rename: 'Rename profile', delete: 'Delete profile' }[
-      panel.kind
-    ]}
+    aria-label={{
+      new: 'New profile',
+      import: 'Import profile',
+      rename: 'Rename profile',
+      delete: 'Delete profile',
+    }[panel.kind]}
     onsubmit={submit}
     onkeydown={onpanelkey}
   >
@@ -229,12 +293,22 @@
     {:else}
       <label>
         Name
-        <input type="text" autocomplete="off" spellcheck="false" bind:value={name} bind:this={field} />
+        <input
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby={panel.kind === 'import' ? 'import-found' : undefined}
+          bind:value={name}
+          bind:this={field}
+        />
       </label>
+    {/if}
+    {#if panel.kind === 'import'}
+      {@render file(panel.picked)}
     {/if}
     <div class="buttons">
       <button type="submit" class="action" disabled={panel.kind !== 'delete' && !name.trim()}>
-        {panel.kind === 'delete' ? 'Delete' : 'Save'}
+        {{ new: 'Save', import: 'Import', rename: 'Save', delete: 'Delete' }[panel.kind]}
       </button>
       <button
         type="button"
@@ -350,7 +424,21 @@
     line-height: 1.5;
   }
 
-  .error {
+  .error,
+  .found {
     flex-basis: 100%;
+  }
+
+  .pick-error {
+    margin-bottom: 12px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+    color: var(--fg-muted);
+    line-height: 1.5;
   }
 </style>

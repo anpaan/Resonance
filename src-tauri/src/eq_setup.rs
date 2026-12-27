@@ -130,7 +130,7 @@ pub fn differs_if_connected(apo: Option<&ApoConfig>, text: &str) -> Result<bool,
 }
 
 /// APO's config folder, `None` if APO is not installed.
-fn find() -> Result<Option<ApoConfig>, String> {
+pub fn find() -> Result<Option<ApoConfig>, String> {
     // Lets a developer try setup without touching the real APO.
     #[cfg(debug_assertions)]
     if let Some(dir) = std::env::var_os("RESONANCE_APO_DIR") {
