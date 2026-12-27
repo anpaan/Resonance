@@ -4,6 +4,7 @@
 mod accent;
 mod app_settings;
 mod commands;
+mod eq_export;
 mod eq_import;
 mod eq_profiles;
 mod eq_setup;
@@ -53,7 +54,8 @@ fn main() {
             eq_profiles::eq_delete,
             eq_profiles::eq_select,
             eq_profiles::eq_bypass,
-            eq_profiles::eq_response
+            eq_profiles::eq_response,
+            eq_export::eq_export
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

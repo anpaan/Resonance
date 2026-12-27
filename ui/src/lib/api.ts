@@ -161,6 +161,14 @@ export function eqImport(name: string, picked: EqPicked): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_import', { name, preamp_db, filters })
 }
 
+/**
+ * Lets the user choose a file and writes the profile to it as Equalizer APO text. The profile does
+ * not have to be saved. `false` if they cancel. Rejects with a text for the user.
+ */
+export function eqExport(profile: EqProfile): Promise<boolean> {
+  return invoke<boolean>('eq_export', { profile })
+}
+
 /** Replaces the profile with the same id. Also renames. */
 export function eqSave(profile: EqProfile): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_save', { profile })

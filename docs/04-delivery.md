@@ -38,7 +38,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging |
 | T-028 | Save app settings (theme, accent) |
 | T-025 | Import an EQ from an Equalizer APO text file |
-| T-035 | Export a profile as APO text; import `.peace` files (FR-27, FR-28) |
+| T-035 | Export a profile as Equalizer APO text |
 
 ## M3 — AutoEQ
 | ID | Task |
@@ -65,6 +65,7 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 | T-060 | Mini player window |
 | T-061 | Tray, autostart, hotkeys |
 | T-062 | Installer (Tauri bundler, MSI/NSIS), README screenshots, v1.0.0 tag |
+| T-063 | Optional: import `.peace` files (FR-28); `peace.txt` already works through T-025 |
 
 ## Git flow
 - `main` always builds. One branch per task: `task/T-xxx`. PR → project chat reviews → Ân uses Squash and merge.
