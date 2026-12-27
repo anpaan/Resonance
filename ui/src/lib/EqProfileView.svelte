@@ -1,17 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import {
-    areaPath,
-    dbTickLabel,
-    dbTicks,
-    dbToY,
-    FREQ_TICKS,
-    formatDb,
-    freqTickLabel,
-    freqToX,
-    linePath,
-    rangeDb,
-  } from './eq-curve'
+  import { formatDb } from './eq-curve'
   import { addFilter, setPreamp } from './eq-edit'
   import FilterTable from './FilterTable.svelte'
   import NumberField from './NumberField.svelte'
@@ -25,27 +14,21 @@
     setAutomaticPreamp,
     toggleBypass,
   } from './profiles.svelte'
+  import ResponseCurve from './ResponseCurve.svelte'
 
-  const HEIGHT = 240
-  /** Room for the labels around the plot. */
-  const SPACE = { left: 52, right: 20, top: 16, bottom: 32 }
-
-  /** Real width of the drawing, so that nothing in it is scaled. */
-  let width = $state(0)
   let table = $state<FilterTable>()
   let addButton = $state<HTMLButtonElement>()
 
   const profile = $derived(profiles.selected)
   const bypass = $derived(profiles.state?.bypass ?? false)
-  const points = $derived(profiles.response?.points ?? [])
-  const plot = $derived({
-    width: Math.max(width - SPACE.left - SPACE.right, 0),
-    height: HEIGHT - SPACE.top - SPACE.bottom,
-    range: rangeDb(points, profile?.filters ?? []),
-  })
 
-  const columns = $derived(FREQ_TICKS.map((freq) => ({ freq, x: freqToX(freq, plot.width) })))
-  const rows = $derived(dbTicks(plot.range).map((db) => ({ db, y: dbToY(db, plot) })))
+  /** Index of the filter that the curve and the table mark. */
+  let selectedFilter = $state<number | null>(null)
+  const profileId = $derived(profile?.id)
+  $effect.pre(() => {
+    void profileId
+    selectedFilter = null
+  })
 
   async function add(): Promise<void> {
     editProfile(addFilter)
@@ -122,35 +105,16 @@
     </div>
   {/if}
 
-  <div class="curve" bind:clientWidth={width}>
-    <svg
-      {width}
-      height={HEIGHT}
-      role="img"
-      aria-label={`Response curve of ${profile.name}, 20 Hz to 20 kHz${bypass ? ', bypassed' : ''}`}
-    >
-      <g transform={`translate(${SPACE.left} ${SPACE.top})`}>
-        {#each columns as { freq, x } (freq)}
-          <line class="grid" x1={x} x2={x} y1="0" y2={plot.height} />
-          <text {x} y={plot.height + 20} text-anchor="middle">{freqTickLabel(freq)}</text>
-        {/each}
-        <text x="0" y={plot.height + 20}>Hz</text>
-        {#each rows as { db, y } (db)}
-          <line class={['grid', { zero: db === 0 }]} x1="0" x2={plot.width} y1={y} y2={y} />
-          <text x="-8" {y} dy="0.35em" text-anchor="end">
-            {dbTickLabel(db)}{db === plot.range ? ' dB' : ''}
-          </text>
-        {/each}
-        <g class={['response', { bypass }]}>
-          <path class="area" d={areaPath(points, plot)} />
-          <path class="line" d={linePath(points, plot)} />
-        </g>
-      </g>
-    </svg>
-  </div>
-
-  <!-- A new profile gets new fields, so that nothing typed for the old one stays. -->
+  <!-- A new profile gets new parts, so that nothing typed or dragged for the old one stays. -->
   {#key profile.id}
+    <ResponseCurve
+      {profile}
+      points={profiles.response?.points ?? []}
+      {bypass}
+      selected={selectedFilter}
+      onselect={(index) => (selectedFilter = index)}
+    />
+
     <div class="tools">
       <button type="button" class="action" bind:this={addButton} onclick={() => void add()}>
         Add filter
@@ -184,7 +148,13 @@
     {#if profile.filters.length === 0}
       <p>This profile has no filters.</p>
     {:else}
-      <FilterTable {profile} bind:this={table} onlastremoved={() => addButton?.focus()} />
+      <FilterTable
+        {profile}
+        selected={selectedFilter}
+        onselect={(index) => (selectedFilter = index)}
+        onlastremoved={() => addButton?.focus()}
+        bind:this={table}
+      />
     {/if}
   {/key}
 {:else}
@@ -268,52 +238,6 @@
 
   .message button {
     flex: none;
-  }
-
-  .curve {
-    margin-bottom: 12px;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-
-  svg {
-    display: block;
-  }
-
-  text {
-    fill: var(--fg-muted);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .grid {
-    stroke: var(--line);
-    shape-rendering: crispEdges;
-  }
-
-  .grid.zero {
-    stroke: var(--fg-dim);
-  }
-
-  .response {
-    color: var(--accent);
-  }
-
-  .response.bypass {
-    color: var(--fg-dim);
-  }
-
-  .area {
-    fill: currentColor;
-    fill-opacity: 0.12;
-  }
-
-  .line {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linejoin: round;
   }
 
   .tools {

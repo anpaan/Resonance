@@ -23,7 +23,7 @@ impl Reading {
     pub fn from_ticks(start: i64, end: i64, position: i64, updated: i64) -> Self {
         Self {
             position_ms: ((position - start) / TICKS_PER_MS).max(0),
-            duration_ms: (end > start).then(|| (end - start) / TICKS_PER_MS),
+            duration_ms: (end > start).then_some((end - start) / TICKS_PER_MS),
             updated_ms: (updated > 0).then(|| updated / TICKS_PER_MS - UNIX_EPOCH_MS),
         }
     }

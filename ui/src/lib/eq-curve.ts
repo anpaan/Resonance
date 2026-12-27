@@ -1,8 +1,8 @@
 // Maths and texts of the EQ view: axes, range, paths and number formats.
 import type { EqCurvePoint, EqFilter } from './api.ts'
 
-const MIN_HZ = 20
-const MAX_HZ = 20_000
+export const MIN_HZ = 20
+export const MAX_HZ = 20_000
 
 export const FREQ_TICKS = [50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000]
 
@@ -46,6 +46,24 @@ export function freqToX(freq: number, width: number): number {
 
 export function dbToY(db: number, { range, height }: Plot): number {
   return ((range - db) / (2 * range)) * height
+}
+
+export function xToFreq(x: number, width: number): number {
+  return MIN_HZ * (MAX_HZ / MIN_HZ) ** (x / width)
+}
+
+export function yToDb(y: number, { range, height }: Plot): number {
+  return range - (y / height) * 2 * range
+}
+
+/** Where the point of a filter is. One beyond the plot sits at its edge. */
+export function filterPoint(filter: EqFilter, plot: Plot): { x: number; y: number } {
+  const x = freqToX(filter.fc, plot.width)
+  const y = dbToY(hasGain(filter) ? filter.gain_db : 0, plot)
+  return {
+    x: Math.min(Math.max(x, 0), plot.width),
+    y: Math.min(Math.max(y, 0), plot.height),
+  }
 }
 
 interface Vertex {

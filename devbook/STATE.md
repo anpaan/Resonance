@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-22 by Claude Code (T-024)_
+_Last updated: 2026-12-27 by Claude Code (T-034)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -28,15 +28,15 @@ _Last updated: 2026-12-22 by Claude Code (T-024)_
 | T-023 | EQ view: filter table + response curve (read-only) | done |
 | T-032 | Manage profiles: create, rename, duplicate, delete; EQ buttons in the player bar and Now Playing | done |
 | T-033 | Say when the selected profile is not applied | done |
-| T-024 | Edit filters and preamp in the EQ table | review |
-| T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | todo |
+| T-024 | Edit filters and preamp in the EQ table | done |
+| T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | review |
 | T-028 | Save app settings (theme, accent) | todo |
 | T-025 | Import/export APO text, Peace preset import | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-024, then T-034 (needs a card).
+M2: review T-034, then T-028 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -55,10 +55,10 @@ ADR-001, ADR-002, ADR-003 accepted.
 - The snap layout menu does not open when hovering our maximise button; Win+Z and dragging to an edge do the same (T-029).
 - After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
 - Two running copies of the app overwrite each other's `eq.json`; there is no single-instance check (T-022).
-- In the EQ number fields a comma is a decimal sign, so "10,000" is read as 10 Hz (T-024).
+- While Svelte removes a component, `$state` values read there are the old ones. Start changes after it, with `queueMicrotask` (T-034).
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).
 
 ## Environment notes
 - Dev machine: Windows laptop (HP Victus). APO installed with Peace; presets for Moondrop Old Fashioned exist. UAC is on, so a normal process is not elevated.
-- Toolchain: rustc/cargo 1.100.1 (x86_64-pc-windows-msvc), rust-analyzer, VS Build Tools 2022 17.14 (MSVC 14.44), Windows SDK 10.0.26100, Node 26.15.1, pnpm 12.30.1. Restart VS Code after installing tools (PATH).
+- Toolchain: Rust 1.101.0 (x86_64-pc-windows-msvc) with rust-analyzer, pinned in `rust-toolchain.toml` for this machine and CI; update it on purpose, not automatically. VS Build Tools 2022 17.14 (MSVC 14.44), Windows SDK 10.0.26100, Node 26.15.1, pnpm 12.30.1. Restart VS Code after installing tools (PATH).

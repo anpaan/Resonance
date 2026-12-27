@@ -3,6 +3,7 @@ import {
   eqBypass,
   eqCreate,
   eqDelete,
+  eqPreview,
   eqProfiles,
   eqResponse,
   eqSave,
@@ -17,8 +18,13 @@ import { copyName } from './profile-name'
 // Replaced as a whole on each change, never edited.
 let state = $state.raw<EqProfiles | null>(null)
 let error = $state('')
-/** Changes that the user started and that have not finished. */
-let pending = $state(0)
+/**
+ * Changes that the user started and that have not finished. Not a state: while Svelte removes a
+ * component, a state still has its old value, so a change started then would be counted wrongly.
+ */
+let pending = 0
+/** Whether there are any. */
+let busy = $state(false)
 /** Number of the newest call; a refresh that is older than it is dropped. */
 let newest = 0
 /** Changes run one after the other: the backend does not promise to keep their order. */
@@ -33,6 +39,12 @@ let wantedBypass: boolean | null = null
 let draft = $state.raw<EqProfile | null>(null)
 /** A save of the draft is in the queue and has not started. It takes later edits along. */
 let saveWaits = false
+/** An edit with `previewProfile` has not ended. The draft must stay until it has. */
+let previewing = false
+/** A preview is in the queue and has not started. It takes later edits along. */
+let previewWaits = false
+/** Equalizer APO can have values that are not saved. */
+let previewed = false
 /** Why edits were lost. Kept until all changes have finished. */
 let editFailure = ''
 /** Puts the exact preamp into the draft; see `setAutomaticPreamp`. */
@@ -64,7 +76,7 @@ export const profiles = {
   },
   /** A change that the user started is running. */
   get busy(): boolean {
-    return pending > 0
+    return busy
   },
   /** Why the last call failed. Empty otherwise. */
   get error(): string {
@@ -100,17 +112,57 @@ export async function toggleBypass(): Promise<void> {
 
 /** Shows the edit at once and saves it. `edit` returns the same object if nothing changes. */
 export function editProfile(edit: (profile: EqProfile) => EqProfile): void {
-  if (!selected) return
+  if (showEdit(edit)) saveSoon()
+}
+
+/**
+ * Like `editProfile`, for a value that is still changing: the edit is heard but not saved until
+ * `endPreview`. Does nothing if `id` is not the selected profile.
+ */
+export function previewProfile(id: string, edit: (profile: EqProfile) => EqProfile): void {
+  if (selected?.id !== id || !showEdit(edit)) return
+  previewing = true
+  if (previewWaits) return
+  previewWaits = true
+  queue = queue.then(sendPreview)
+}
+
+/** Saves what was previewed, if anything. Any other change does this too, before it runs. */
+export function endPreview(): void {
+  if (previewing) saveSoon()
+}
+
+/** Returns whether the edit changed anything. */
+function showEdit(edit: (profile: EqProfile) => EqProfile): boolean {
+  if (!selected) return false
   const next = edit(selected)
-  if (next === selected) return
+  if (next === selected) return false
   if (next.preamp_db !== selected.preamp_db || next.auto_preamp !== selected.auto_preamp) {
     exactPreamp = null
   }
   draft = next
   void loadResponse(next)
+  return true
+}
+
+function saveSoon(): void {
+  previewing = false
   if (saveWaits) return
   saveWaits = true
   void change(saveDraft)
+}
+
+/** A step of the queue. */
+async function sendPreview(): Promise<void> {
+  previewWaits = false
+  // After the end, the save has the same values or newer ones.
+  if (!previewing || !draft) return
+  previewed = true
+  try {
+    await eqPreview(draft)
+  } catch {
+    // The save at the end reports the problem.
+  }
 }
 
 /** Off keeps the preamp that was in effect. */
@@ -142,15 +194,29 @@ async function saveDraft(): Promise<EqProfiles | null> {
     // An earlier save failed and dropped the edits.
     if (!draft) return null
     // The name can have changed since the edit.
-    return await eqSave({ ...draft, name: newestOf(draft.id).name })
+    const next = await eqSave({ ...draft, name: newestOf(draft.id).name })
+    previewed = false
+    return next
   } catch (reason) {
+    const id = draft?.id
     // Also drops edits made since; their save then finds no draft.
     exactPreamp = null
     draft = null
     state = answered ?? state
     editFailure = error = String(reason)
     if (selected) void loadResponse(selected)
+    if (id && previewed) await takeBackPreview(id)
     return null
+  }
+}
+
+/** Gives Equalizer APO the saved values again. */
+async function takeBackPreview(id: string): Promise<void> {
+  previewed = false
+  try {
+    await eqPreview(newestOf(id))
+  } catch {
+    // The failed save is already reported.
   }
 }
 
@@ -214,8 +280,10 @@ function newestOf(id: string): EqProfile {
  * `call` gives `null` if it changed nothing.
  */
 async function change(call: () => Promise<EqProfiles | null>, inForm = false): Promise<string> {
+  endPreview()
   newest++
   pending++
+  busy = true
   let rejected = ''
   queue = queue
     .then(() => {
@@ -235,8 +303,9 @@ async function change(call: () => Promise<EqProfiles | null>, inForm = false): P
   pending--
   // The last of several quick changes shows the result of all.
   if (pending > 0) return rejected
+  busy = false
   wantedBypass = null
-  draft = null
+  if (!previewing) draft = null
   if (answered) show(answered)
   error = failure || editFailure
   answered = null

@@ -109,7 +109,7 @@ export interface EqProfiles {
   unapplied: boolean
 }
 
-// These six return the full state. A rejected change has changed nothing.
+// These return the full state, except `eqPreview`. A rejected change has changed nothing.
 
 export function eqProfiles(): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_profiles')
@@ -123,6 +123,14 @@ export function eqCreate(name: string, from?: string): Promise<EqProfiles> {
 /** Replaces the profile with the same id. Also renames. */
 export function eqSave(profile: EqProfile): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_save', { profile })
+}
+
+/**
+ * Writes the values to Equalizer APO without saving them. Does nothing while bypassed or if the
+ * profile is not the selected one. Rejects with a text for the user.
+ */
+export function eqPreview(profile: EqProfile): Promise<void> {
+  return invoke<void>('eq_preview', { profile })
 }
 
 /** Rejects for the last profile. Deleting the selected one selects a neighbour. */

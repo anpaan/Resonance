@@ -34,6 +34,7 @@ fn main() {
             eq_profiles::eq_profiles,
             eq_profiles::eq_create,
             eq_profiles::eq_save,
+            eq_profiles::eq_preview,
             eq_profiles::eq_delete,
             eq_profiles::eq_select,
             eq_profiles::eq_bypass,

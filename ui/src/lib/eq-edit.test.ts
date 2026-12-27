@@ -6,16 +6,22 @@ import {
   automaticOff,
   automaticOn,
   changeFilter,
+  dragFilter,
   LIMITS,
   readNumber,
   removeFilter,
+  roundQ,
   setPreamp,
   stepNumber,
+  turnQ,
   type NumberKind,
 } from './eq-edit.ts'
 
 const PEAK: EqFilter = { enabled: true, kind: 'pk', fc: 105, gain_db: 3, q: 0.71 }
 const PASS: EqFilter = { enabled: true, kind: 'lp', fc: 9000, gain_db: 45, q: 0.7 }
+
+/** A decade is 100 pixels wide and 1 dB is 10 pixels high. */
+const PLOT = { width: 300, height: 240, range: 12 }
 
 function profile(...filters: EqFilter[]): EqProfile {
   return { id: '1', name: 'Test', preamp_db: -2, auto_preamp: true, filters }
@@ -26,6 +32,17 @@ test('reads both decimal signs', () => {
   assert.equal(readNumber('62,5', 'fc'), 62.5)
   assert.equal(readNumber(' .5 ', 'gain'), 0.5)
   assert.equal(readNumber('3.', 'gain'), 3)
+})
+
+test('does not guess what a comma before three digits means in a frequency', () => {
+  for (const text of ['10,000', '1,000 Hz', '10,000hz', ' 20,000 ']) {
+    assert.equal(readNumber(text, 'fc'), null, text)
+  }
+  assert.equal(readNumber('1,125k', 'fc'), 1125)
+  assert.equal(readNumber('1,125 kHz', 'fc'), 1125)
+  assert.equal(readNumber('10.000', 'fc'), 10)
+  assert.equal(readNumber('100,25', 'fc'), 100.3)
+  assert.equal(readNumber('0,707', 'q'), 0.707)
 })
 
 test('reads signs, also the minus sign that the app shows', () => {
@@ -108,6 +125,54 @@ test('steps stop at the limits', () => {
     assert.ok(stepNumber(max, kind, -1, false) < max)
   }
   assert.equal(stepNumber(29.95, 'gain', 1, false), 30)
+})
+
+test('dragging changes frequency and gain', () => {
+  const start: EqFilter = { ...PEAK, fc: 200 }
+  assert.deepEqual(dragFilter(start, 100, -30, PLOT), { fc: 2000, gain_db: 6 })
+  assert.deepEqual(dragFilter(start, -50, 45, PLOT), { fc: 63.2, gain_db: -1.5 })
+})
+
+test('dragging rounds to 3 digits and 0.1 dB', () => {
+  assert.deepEqual(dragFilter({ ...PEAK, fc: 200 }, 151, 0.7, PLOT), { fc: 6470, gain_db: 2.9 })
+  assert.ok(Object.is(dragFilter(PEAK, 0, 30.2, PLOT).gain_db, 0))
+})
+
+test('a direction without a move keeps its exact value', () => {
+  const start = { ...PEAK, fc: 1234.5, gain_db: 3.25 }
+  assert.deepEqual(dragFilter(start, 0, 0, PLOT), { fc: 1234.5, gain_db: 3.25 })
+  assert.equal(dragFilter(start, 0, 10, PLOT).fc, 1234.5)
+  assert.equal(dragFilter(start, 10, 0, PLOT).gain_db, 3.25)
+})
+
+test('dragging stops at the limits', () => {
+  assert.deepEqual(dragFilter(PEAK, 1000, -1000, PLOT), { fc: 20_000, gain_db: 30 })
+  assert.deepEqual(dragFilter(PEAK, -1000, 1000, PLOT), { fc: 20, gain_db: -30 })
+})
+
+test('dragging starts at the real value of a point at the edge', () => {
+  assert.equal(dragFilter({ ...PEAK, gain_db: 20 }, 0, 10, PLOT).gain_db, 19)
+  const low = { ...PEAK, fc: 10 }
+  assert.equal(dragFilter(low, 100, 0, PLOT).fc, 200)
+  assert.equal(dragFilter(low, -5, 0, PLOT).fc, 10)
+})
+
+test('dragging a low or high pass keeps its gain', () => {
+  assert.deepEqual(dragFilter({ ...PASS, fc: 200 }, 100, -50, PLOT), { fc: 2000, gain_db: 45 })
+})
+
+test('the wheel changes Q by a tenth, and back', () => {
+  assert.equal(roundQ(turnQ(1, 1)), 1.1)
+  assert.equal(roundQ(turnQ(1, -1)), 0.909)
+  let q = 0.71
+  for (let i = 0; i < 10; i++) q = turnQ(q, 1)
+  for (let i = 0; i < 10; i++) q = turnQ(q, -1)
+  assert.equal(roundQ(q), 0.71)
+})
+
+test('the wheel stops at the limits', () => {
+  assert.equal(turnQ(99, 1), 100)
+  assert.equal(turnQ(0.101, -5), 0.1)
 })
 
 test('adds a filter without effect at the end', () => {
