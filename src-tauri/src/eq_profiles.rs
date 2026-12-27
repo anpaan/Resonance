@@ -215,7 +215,7 @@ fn open_store(app: &AppHandle) -> EqStore {
     }
 }
 
-fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+pub fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     // Lets a developer run the app without touching the real profiles.
     #[cfg(debug_assertions)]
     if let Some(dir) = std::env::var_os("RESONANCE_DATA_DIR") {

@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-27 by Claude Code (T-034)_
+_Last updated: 2026-12-28 by Claude Code (T-028)_
 
 ## Milestone
 **M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
@@ -29,14 +29,14 @@ _Last updated: 2026-12-27 by Claude Code (T-034)_
 | T-032 | Manage profiles: create, rename, duplicate, delete; EQ buttons in the player bar and Now Playing | done |
 | T-033 | Say when the selected profile is not applied | done |
 | T-024 | Edit filters and preamp in the EQ table | done |
-| T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | review |
-| T-028 | Save app settings (theme, accent) | todo |
+| T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | done |
+| T-028 | Save theme and accent; only one running copy | review |
 | T-025 | Import/export APO text, Peace preset import | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-034, then T-028 (needs a card).
+M2: review T-028, then T-025 (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -47,14 +47,12 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
-- Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026). `RESONANCE_DATA_DIR` does the same for the data folder (T-022).
+- Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026). `RESONANCE_DATA_DIR` does the same for the data folder (T-022), and lets the build run next to another copy unless `RESONANCE_SINGLE_INSTANCE=1` (T-028).
 - Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026). Lock the profiles first, with `eq_profiles::with` (T-022).
-- Tauri panics by itself when creating the window fails, so the log then has only a location in Tauri's code (T-026).
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
 - The snap layout menu does not open when hovering our maximise button; Win+Z and dragging to an edge do the same (T-029).
 - After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
-- Two running copies of the app overwrite each other's `eq.json`; there is no single-instance check (T-022).
 - While Svelte removes a component, `$state` values read there are the old ones. Start changes after it, with `queueMicrotask` (T-034).
 - `--accent-soft` is 10 % accent; more takes text or accent below 4.5:1 in the light theme (T-014).
 - Minimising does not set `document.visibilityState` to hidden, so UI refresh loops keep running (T-013; matters for T-041).

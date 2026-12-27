@@ -11,6 +11,22 @@ export function appInfo(): Promise<AppInfo> {
   return invoke<AppInfo>('app_info')
 }
 
+/** Mirrors `settings::app::AppSettings`. */
+export interface AppSettings {
+  theme: 'dark' | 'light'
+  /** `cover` takes the colour from the album cover. */
+  accent: 'cover' | 'teal' | 'amber' | 'blue' | 'rose'
+}
+
+export function settingsGet(): Promise<AppSettings> {
+  return invoke<AppSettings>('settings_get')
+}
+
+/** Saves all settings. Rejects with a text for the user. */
+export function settingsSet(settings: AppSettings): Promise<void> {
+  return invoke<void>('settings_set', { settings })
+}
+
 /** Mirrors `media::MediaSnapshot`, which documents the fields. */
 export interface MediaSnapshot {
   app_id: string

@@ -12,15 +12,14 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Resonance",
         "width": 1100,
         "height": 720,
         "minWidth": 800,
         "minHeight": 560,
         "decorations": false,
-        "shadow": true,
-        "theme": "Dark",
-        "backgroundColor": "#131518"
+        "shadow": true
       }
     ],
     "security": {

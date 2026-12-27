@@ -113,6 +113,10 @@
   {/each}
 </fieldset>
 
+{#if theme.unsaved}
+  <p role="alert">Could not save this. It will be lost when you close Resonance.</p>
+{/if}
+
 <h2>Equalizer</h2>
 {#if eq.status}
   <p class="line" role="status">{eqText(eq.status)}</p>

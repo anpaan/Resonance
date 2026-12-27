@@ -54,6 +54,8 @@ resonance/
 - `%APPDATA%\io.github.anpaan.resonance\` (Tauri's `app_data_dir()`). Debug builds use the folder in `RESONANCE_DATA_DIR` instead, if it is set.
 - `eq.json`: `{ version: 1, next_id, selected, bypass, profiles }`, written at the first change, atomically. Always at least one profile. Ids come from `next_id` and are never used again.
 - A damaged file is renamed to `eq-damaged-NNN.json` and a new store started. A file with a newer version, or one that cannot be read, is left alone and changes stay in memory.
+- `settings.json`: `{ version: 1, theme: dark|light, accent: cover|teal|amber|blue|rose }`, written like `eq.json`. A missing or unknown value gives the default for that field, so a new field needs no new version. A damaged file gives the defaults and is replaced at the next change. A file with a newer version, or one that cannot be read, is never overwritten; `settings_set` then rejects, but the settings stay in use until the app closes.
+- One running copy, because two would overwrite each other's files: `tauri-plugin-single-instance`, registered before every other plugin. A second copy ends before it touches a file, and the first one shows its window. Debug builds with `RESONANCE_DATA_DIR` skip this unless `RESONANCE_SINGLE_INSTANCE=1`.
 
 ### Now playing (crates/media)
 - `GlobalSystemMediaTransportControlsSessionManager::RequestAsync()`; subscribe to `SessionsChanged`, `CurrentSessionChanged`, and per-session `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`.
@@ -104,6 +106,7 @@ resonance/
 - `src-tauri/src/accent.rs`: cover → 64×64 → OKLCH hue histogram weighted by chroma → strongest hue; a grey cover gives none, so Teal.
 - One colour per theme: lightness moves until contrast is ≥ 4.5:1 against `--bg` and `--raised` (FR-73). The UI asks with `cover_accent { hash }`.
 - UI: CSS variables in `ui/src/app.css` (`--bg`, `--surface`, `--raised`, `--line`, `--fg`, `--fg-muted`, `--accent`, `--accent-soft`, …), transitions 400 ms.
+- No flash at the start: the window has `"create": false` in `tauri.conf.json`. `app_settings::start` builds it with the saved theme, the matching background and a script that sets `data-theme` and `window.__RESONANCE_SETTINGS__` before the page is read.
 
 ## Frontend structure (ui/)
 - Plain Svelte 5 + Vite, no SvelteKit; tabs are components, not URL routes.
@@ -124,4 +127,4 @@ resonance/
 | cmd | `autoeq_search` `autoeq_import` | query / result id |
 | cmd | `lyrics_get` | track key → lyrics |
 | evt | `device_changed` | `{id, name, profile_id?}` |
-| cmd | `settings_get` `settings_set` | Settings |
+| cmd | `settings_get` `settings_set` | none → `{theme, accent}` / `{settings: {theme, accent}}` → nothing. Always all settings |
