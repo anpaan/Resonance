@@ -1,4 +1,4 @@
-<!-- New, Import, Export, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
+<!-- New, Import, Add from AutoEQ, Export, Rename, Duplicate and Delete: a menu in the header, and a form or question under it. -->
 <script module lang="ts">
   /** A file dialog is open, or its file is being read or written. */
   let choosing = false
@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte'
   import { eqExport, eqImportPick, type EqPicked, type EqProfile } from './api'
-  import { formatDb } from './eq-curve'
+  import FoundEq from './FoundEq.svelte'
   import {
     createProfile,
     deleteProfile,
@@ -24,6 +24,8 @@
     last: boolean
     /** Gets the menu, to place it. */
     header: Snippet<[Snippet]>
+    /** Opens the AutoEQ search. */
+    onautoeq: () => void
   }
 
   type Panel = {
@@ -31,9 +33,7 @@
     id: string
   } & ({ kind: 'new' | 'rename' | 'delete' } | { kind: 'import'; picked: EqPicked })
 
-  const SKIPPED_SHOWN = 5
-
-  let { profile, last, header }: Props = $props()
+  let { profile, last, header, onautoeq }: Props = $props()
 
   let open = $state(false)
   let panel = $state.raw<Panel | null>(null)
@@ -64,7 +64,7 @@
   })
 
   /** Only if the focused element is gone: the user may have moved on to another one. */
-  async function giveFocusBack(): Promise<void> {
+  export async function giveFocusBack(): Promise<void> {
     await tick()
     if (!document.activeElement || document.activeElement === document.body) trigger?.focus()
   }
@@ -149,6 +149,13 @@
     await giveFocusBack()
   }
 
+  function openAutoEq(): void {
+    open = false
+    panel = null
+    clearMessages()
+    onautoeq()
+  }
+
   /** Runs `use`, which opens a file dialog, unless one is open. */
   async function withFile(use: () => Promise<void>): Promise<void> {
     void closeMenu()
@@ -176,12 +183,6 @@
   async function exportFile(): Promise<void> {
     const { id } = profile
     if (await eqExport(profile)) exported = id
-  }
-
-  function found({ filters, preamp_db }: EqPicked): string {
-    const count = filters.length === 1 ? '1 filter' : `${filters.length || 'No'} filters`
-    const preamp = preamp_db === null ? 'automatic preamp' : `preamp ${formatDb(preamp_db)}`
-    return `${count}, ${preamp}`
   }
 
   function duplicate(): void {
@@ -264,6 +265,7 @@
       >
         {@render item('New', () => void openPanel({ kind: 'new', id: profile.id }, 'New profile'))}
         {@render item('Import…', () => void withFile(importFile))}
+        {@render item('Add from AutoEQ…', openAutoEq)}
         {@render item('Export…', () => void withFile(exportFile))}
         {@render item('Rename', () => void openPanel({ kind: 'rename', id: profile.id }))}
         {@render item('Duplicate', duplicate)}
@@ -275,23 +277,6 @@
 
 {#snippet item(label: string, onclick: () => void, disabled = false)}
   <button type="button" role="menuitem" tabindex="-1" {disabled} {onclick}>{label}</button>
-{/snippet}
-
-{#snippet file(picked: EqPicked)}
-  <div class="found" id="import-found">
-    <p>{found(picked)}</p>
-    {#if picked.skipped.length > 0}
-      <p>{picked.skipped.length === 1 ? '1 line' : `${picked.skipped.length} lines`} cannot be used:</p>
-      <ul>
-        {#each picked.skipped.slice(0, SKIPPED_SHOWN) as { line, reason } (line)}
-          <li>Line {line}: {reason}</li>
-        {/each}
-        {#if picked.skipped.length > SKIPPED_SHOWN}
-          <li>and {picked.skipped.length - SKIPPED_SHOWN} more</li>
-        {/if}
-      </ul>
-    {/if}
-  </div>
 {/snippet}
 
 {@render header(menu)}
@@ -332,7 +317,7 @@
       </label>
     {/if}
     {#if panel.kind === 'import'}
-      {@render file(panel.picked)}
+      <FoundEq eq={panel.picked} id="import-found" />
     {/if}
     <div class="buttons">
       <button type="submit" class="action" disabled={panel.kind !== 'delete' && !name.trim()}>
@@ -378,6 +363,7 @@
     top: calc(100% + 4px);
     right: 0;
     min-width: 160px;
+    white-space: nowrap;
     display: flex;
     flex-direction: column;
     padding: 4px;
@@ -452,21 +438,11 @@
     line-height: 1.5;
   }
 
-  .error,
-  .found {
+  .error {
     flex-basis: 100%;
   }
 
   .file-message {
     margin-bottom: 12px;
-  }
-
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    overflow-wrap: anywhere;
-    color: var(--fg-muted);
-    line-height: 1.5;
   }
 </style>

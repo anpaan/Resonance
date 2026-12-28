@@ -91,7 +91,7 @@ resonance/
 - Fetch `<path>/<last path segment>%20ParametricEQ.txt`, reusing the already-encoded segment → parse with crates/eq parser (types seen: PK, LSC, HSC).
 - Cache: the folder `autoeq` in the data folder, with `index.md`, `index.json` (ETag, date, size) and `results.json` (path → text of the EQ). Damaged files count as missing. An EQ is downloaded only once.
 - The index is downloaded again after 30 days or on request, with `If-None-Match`; a 304 only renews the date. If that fails, or the download has fewer than 1,000 entries, the old index stays in use and the status says `stale`, with its date.
-- Search over name, source and rig, at most 50 results: exact name, start of the name, all words found, then the score of `nucleo-matcher`. Letters and digits are separate words, so "hd600" is "HD 600".
+- Search over name, source and rig, at most 50 results: exact name, start of the name, all words found, then the score of `nucleo-matcher`. Letters and digits are separate words, so "hd600" is "HD 600". Where only the source differs: oratory1990, crinacle, then the others by name.
 - HTTP: `ureq` with Windows' own TLS and certificate store, HTTPS only, no retries. Everything blocks, so call it on a worker thread, and only when the user opens the AutoEQ search (NFR-6).
 
 ### Lyrics (crates/lyrics)
@@ -129,7 +129,9 @@ resonance/
 | cmd | `eq_preview` | `{profile}` → nothing. Not saved |
 | cmd | `eq_response` | `{profile}` → `{points: [{freq, gain_db}], preamp_db}` |
 | cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
-| cmd | `autoeq_search` `autoeq_import` | query / result id |
+| cmd | `autoeq_load` | `{refresh}` → `{entries, date: number\|null, stale}`. Only when the AutoEQ search opens or the user asks. The three `autoeq_*` commands share one mutex, so each can wait for a download of another; no other lock is taken while it is held |
+| cmd | `autoeq_search` | `{query}` → `[{name, source, rig: string\|null, path}]` |
+| cmd | `autoeq_fetch` | `{path}` → `{preamp_db: number\|null, filters, skipped}`, like `eq_import_pick`. Changes nothing; `eq_import` adds the profile |
 | cmd | `lyrics_get` | track key → lyrics |
 | evt | `device_changed` | `{id, name, profile_id?}` |
 | cmd | `settings_get` `settings_set` | none → `{theme, accent}` / `{settings: {theme, accent}}` → nothing. Always all settings |

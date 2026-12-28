@@ -136,15 +136,19 @@ export function eqCreate(name: string, from?: string): Promise<EqProfiles> {
   return invoke<EqProfiles>('eq_create', { name, from })
 }
 
-/** What a file has. Mirrors `Picked` in `src-tauri/src/eq_import.rs`. */
-export interface EqPicked {
-  /** Suggested from the file name. */
-  name: string
-  /** `null` if the file has no preamp. */
+/** An EQ read from an Equalizer APO text. */
+export interface EqFound {
+  /** `null` if the text has no preamp. */
   preamp_db: number | null
   filters: EqFilter[]
   /** Lines that cannot be used. `line` counts from 1. */
   skipped: { line: number; text: string; reason: string }[]
+}
+
+/** What a file has. Mirrors `Picked` in `src-tauri/src/eq_import.rs`. */
+export interface EqPicked extends EqFound {
+  /** Suggested from the file name. */
+  name: string
 }
 
 /**
@@ -212,6 +216,44 @@ export interface EqResponse {
 /** The profile does not have to be saved. Rejects with a text if a value is out of range. */
 export function eqResponse(profile: EqProfile): Promise<EqResponse> {
   return invoke<EqResponse>('eq_response', { profile })
+}
+
+/** The list of headphones in use. Mirrors `autoeq::IndexStatus`. */
+export interface AutoEqStatus {
+  entries: number
+  /** When it was last known to be current, in seconds since 1970. `null` if that was lost. */
+  date: number | null
+  /** It should have been updated, but that failed. */
+  stale: boolean
+}
+
+/** One measurement of a headphone. Mirrors `autoeq::Entry`. */
+export interface AutoEqEntry {
+  name: string
+  /** Who measured it. */
+  source: string
+  /** What it was measured on. */
+  rig: string | null
+  /** Unique; for `autoeqFetch`. */
+  path: string
+}
+
+// These three can use the network, one at a time and for up to 30 seconds each. Call them only from
+// the AutoEQ search (NFR-6). They reject with a text for the user.
+
+/** Reads the list, or downloads it if there is none, if it is old, or with `refresh`. */
+export function autoeqLoad(refresh: boolean): Promise<AutoEqStatus> {
+  return invoke<AutoEqStatus>('autoeq_load', { refresh })
+}
+
+/** At most 50, best first. */
+export function autoeqSearch(query: string): Promise<AutoEqEntry[]> {
+  return invoke<AutoEqEntry[]>('autoeq_search', { query })
+}
+
+/** Has at least one filter. Adds nothing. */
+export function autoeqFetch(path: string): Promise<EqFound> {
+  return invoke<EqFound>('autoeq_fetch', { path })
 }
 
 /** A colour for each theme, as `#rrggbb`. */

@@ -38,7 +38,7 @@ pub struct Picked {
 }
 
 #[derive(Debug, PartialEq, Serialize)]
-struct Skipped {
+pub struct Skipped {
     /// Counted from 1.
     line: usize,
     text: String,
