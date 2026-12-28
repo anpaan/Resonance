@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2026-12-28 by Claude Code (T-035)_
+_Last updated: 2026-12-28 by Claude Code (T-030)_
 
 ## Milestone
-**M2 — EQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22.
+**M3 — AutoEQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build).
 
 ## Task status
 | ID | Title | Status |
@@ -32,12 +32,13 @@ _Last updated: 2026-12-28 by Claude Code (T-035)_
 | T-034 | Drag filters on the response curve (FR-23), with a fast path that writes only `active.txt` while dragging | done |
 | T-028 | Save theme and accent; only one running copy | done |
 | T-025 | Import an EQ from an Equalizer APO text file | done |
-| T-035 | Export a profile as Equalizer APO text | review |
+| T-035 | Export a profile as Equalizer APO text | done |
+| T-030 | `crates/autoeq`: index, search, download, cache | review |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M2: review T-035, then check M2 with real sound (Ân). After that T-030 (needs a card).
+M3: review T-030. After that T-031, the AutoEQ commands and UI (needs a card).
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.

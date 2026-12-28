@@ -89,8 +89,10 @@ resonance/
 ### AutoEQ (crates/autoeq)
 - Index: `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md` (~8,850 entries). Line: `- [Name](./path) by Source on Rig` ("on Rig" optional). Split at the first `](./` and the first `) by `; paths may contain literal parentheses. Show source and rig in results.
 - Fetch `<path>/<last path segment>%20ParametricEQ.txt`, reusing the already-encoded segment → parse with crates/eq parser (types seen: PK, LSC, HSC).
-- Cache index + downloaded files in `%APPDATA%\Resonance\autoeq\`.
-- Search: `nucleo` or `fuzzy-matcher`.
+- Cache: the folder `autoeq` in the data folder, with `index.md`, `index.json` (ETag, date, size) and `results.json` (path → text of the EQ). Damaged files count as missing. An EQ is downloaded only once.
+- The index is downloaded again after 30 days or on request, with `If-None-Match`; a 304 only renews the date. If that fails, or the download has fewer than 1,000 entries, the old index stays in use and the status says `stale`, with its date.
+- Search over name, source and rig, at most 50 results: exact name, start of the name, all words found, then the score of `nucleo-matcher`. Letters and digits are separate words, so "hd600" is "HD 600".
+- HTTP: `ureq` with Windows' own TLS and certificate store, HTTPS only, no retries. Everything blocks, so call it on a worker thread, and only when the user opens the AutoEQ search (NFR-6).
 
 ### Lyrics (crates/lyrics)
 - LRCLIB lookup order: `/api/get` with album → `/api/get` without album → `/api/search`, taking the synced result closest in duration within ±2 s. Prefer `syncedLyrics`, else `plainLyrics`. One request at a time; honor `Retry-After` on 429.
