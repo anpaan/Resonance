@@ -1,5 +1,5 @@
 // Typed wrappers over Tauri commands and events. Components call these, never `invoke` directly.
-import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export interface AppInfo {
@@ -254,6 +254,28 @@ export function autoeqSearch(query: string): Promise<AutoEqEntry[]> {
 /** Has at least one filter. Adds nothing. */
 export function autoeqFetch(path: string): Promise<EqFound> {
   return invoke<EqFound>('autoeq_fetch', { path })
+}
+
+export interface SpectrumFrame {
+  /** Levels in tenths of a dBFS, lowest band first; -900 is silence. */
+  bands: number[]
+  /** One for each band, or empty. */
+  peaks: number[]
+  /** Unix time of the capture, only in debug builds with `RESONANCE_SPECTRUM_TIMING`. */
+  sent_ms?: number
+}
+
+/**
+ * About 125 frames a second, or 5 in silence, until `spectrumUnsubscribe` with the returned id.
+ * Replaces the subscriber there was.
+ */
+export function spectrumSubscribe(onframe: (frame: SpectrumFrame) => void): Promise<number> {
+  return invoke<number>('spectrum_subscribe', { channel: new Channel(onframe) })
+}
+
+/** Does nothing if another one has subscribed since. */
+export function spectrumUnsubscribe(id: number): Promise<void> {
+  return invoke<void>('spectrum_unsubscribe', { id })
 }
 
 /** A colour for each theme, as `#rrggbb`. */

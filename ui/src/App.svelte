@@ -5,12 +5,13 @@
   import NavRail from './lib/NavRail.svelte'
   import PlayerBar from './lib/PlayerBar.svelte'
   import { refreshProfiles } from './lib/profiles.svelte'
-  import { tabLabels, type Tab } from './lib/tabs'
+  import type { Tab } from './lib/tabs'
   import { followCover } from './lib/theme.svelte'
   import WindowButtons from './lib/WindowButtons.svelte'
   import Eq from './routes/Eq.svelte'
   import NowPlaying from './routes/NowPlaying.svelte'
   import Settings from './routes/Settings.svelte'
+  import Visualizer from './routes/Visualizer.svelte'
 
   let tab = $state<Tab>('now-playing')
 
@@ -31,11 +32,6 @@
     const hash = coverHash
     untrack(() => void followCover(hash))
   })
-
-  // Placeholders until the view gets its own file (T-041).
-  const emptyText: Record<Exclude<Tab, 'now-playing' | 'eq' | 'settings'>, string> = {
-    visualizer: 'The spectrum will appear here.',
-  }
 </script>
 
 <!-- The user may have used Peace meanwhile. -->
@@ -50,13 +46,12 @@
     <main>
       {#if tab === 'now-playing'}
         <NowPlaying />
+      {:else if tab === 'visualizer'}
+        <Visualizer />
       {:else if tab === 'eq'}
         <Eq />
-      {:else if tab === 'settings'}
-        <Settings />
       {:else}
-        <h1>{tabLabels[tab]}</h1>
-        <p class="empty">{emptyText[tab]}</p>
+        <Settings />
       {/if}
     </main>
     {#if tab !== 'now-playing'}
@@ -115,9 +110,5 @@
   main :global(button.action:disabled) {
     opacity: 0.4;
     cursor: default;
-  }
-
-  .empty {
-    color: var(--fg-muted);
   }
 </style>

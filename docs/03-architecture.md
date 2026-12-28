@@ -79,12 +79,14 @@ resonance/
 - WASAPI shared-mode loopback on the default render device (follow device changes).
 - `Capture::start(config, on_frame)` runs one worker thread that owns the `cpal` stream (input stream on the default output device); dropping it ends both. It starts without a device too.
 - Any error except `Xrun`, `DeviceChanged` and `RealtimeDenied` ends the stream; a new one opens after 100 ms, then 200 ms, up to 2 s between tries. No packet for 50 ms = silence.
-- Mono downmix → ring buffer → every 16 ms: FFT over about 85–93 ms at every sample rate (4096 at 44.1/48 kHz, 8192 at 88.2/96, 16384 at 176.4/192), magnitude → dBFS (full-scale sine = 0, floor −90).
-- Window: asymmetric, half-cosine rise over the first 3/4, half-cosine fall over the newest 1/4. A new sound reaches −6 dB after 32 ms (48 kHz) or 35 ms (44.1 kHz); estimated latency with real audio 45 ms at 48 kHz (NFR-2, T-040).
+- Mono downmix → ring buffer → every 8 ms: FFT over about 85–93 ms at every sample rate (4096 at 44.1/48 kHz, 8192 at 88.2/96, 16384 at 176.4/192), magnitude → dBFS (full-scale sine = 0, floor −90).
+- Window: asymmetric, half-cosine rise over the first 3/4, half-cosine fall over the newest 1/4. A new sound reaches −6 dB after 32 ms (48 kHz) or 35 ms (44.1 kHz); latency with real audio about 42 ms at 48 kHz until the bars are drawn, without the screen (NFR-2, T-041).
 - Loopback is post-APO and ignores Windows volume and mute. Bars show the true post-EQ level: no preamp compensation, and they keep moving when muted.
 - Band mapping: 32, 64, 96 or 128 log-spaced bands 20 Hz–20 kHz; each band = max of its bins; bands narrower than a bin interpolate; bands above half the sample rate stay at the floor.
 - Motion in Rust, by elapsed time: a rise is shown at once (the window smooths it, more would miss NFR-2), a fall goes at the set dB/s, a peak holds 1 s and then falls at the same speed. UI only draws.
-- T-041 sends the frames (bands and optional peaks, dBFS) via `tauri::ipc::Channel`.
+- `src-tauri/src/spectrum.rs` sends the frames through `tauri::ipc::Channel`, in tenths of a dBFS as whole numbers (about 650 bytes with 64 bands, far below the 8 KB that Tauri sends directly). There is one subscriber; a new one replaces it.
+- The capture runs only while the spectrum is on the page and the window is not minimised. Commands and window events only change what is wanted; the thread `spectrum` starts and drops the `Capture`. A page load removes the subscriber.
+- `ui/src/lib/Spectrum.svelte`: canvas for bars and caps, SVG for the axes. A frame is drawn when it arrives, at most once per display frame. `RESONANCE_SPECTRUM_TIMING` in debug builds adds `sent_ms` to each frame; the page then fires `spectrum-drawn` after drawing it.
 - Everything at the floor, peaks too → 5 frames a second to save CPU (NFR-1); the first audible packet wakes the thread.
 
 ### AutoEQ (crates/autoeq)
@@ -129,7 +131,8 @@ resonance/
 | cmd | `eq_export` | `{profile}` → `false` if cancelled, `true` if written. Opens the save dialog and writes the text that `active.txt` would get without bypass, with CRLF. The profile does not have to be saved; files in APO's config folder are refused |
 | cmd | `eq_preview` | `{profile}` → nothing. Not saved |
 | cmd | `eq_response` | `{profile}` → `{points: [{freq, gain_db}], preamp_db}` |
-| cmd | `spectrum_subscribe` | `Channel<SpectrumFrame>` |
+| cmd | `spectrum_subscribe` | `{channel}` → id. The channel gets `{bands: [number], peaks: [number]}` in tenths of a dBFS, `peaks` empty without peak hold |
+| cmd | `spectrum_unsubscribe` | `{id}` → nothing. An older id does nothing |
 | cmd | `autoeq_load` | `{refresh}` → `{entries, date: number\|null, stale}`. Only when the AutoEQ search opens or the user asks. The three `autoeq_*` commands share one mutex, so each can wait for a download of another; no other lock is taken while it is held |
 | cmd | `autoeq_search` | `{query}` → `[{name, source, rig: string\|null, path}]` |
 | cmd | `autoeq_fetch` | `{path}` → `{preamp_db: number\|null, filters, skipped}`, like `eq_import_pick`. Changes nothing; `eq_import` adds the profile |

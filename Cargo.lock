@@ -3044,6 +3044,7 @@ name = "resonance"
 version = "0.1.0"
 dependencies = [
  "apo",
+ "audio-capture",
  "autoeq",
  "eq",
  "image",
