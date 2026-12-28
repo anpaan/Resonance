@@ -1,0 +1,18 @@
+[package]
+name = "audio-capture"
+version = "0.1.0"
+description = "Listens to the system output and turns it into spectrum bars"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+cpal = "0.18"
+log = "0.4"
+rustfft = "6"
+thiserror = "2"
+
+[dev-dependencies]
+# Only for `examples/meter.rs`.
+anyhow = "1"
+crossterm = "0.28"

@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2026-12-28 by Claude Code (T-031)_
+_Last updated: 2026-12-28 by Claude Code (T-040)_
 
 ## Milestone
-**M3 — AutoEQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build).
+**M4 — Visualizer.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build). M3 (AutoEQ) closed 2026-12-28: Ân tested it with real sound (import, switching back to the old profile, offline search).
 
 ## Task status
 | ID | Title | Status |
@@ -34,21 +34,23 @@ _Last updated: 2026-12-28 by Claude Code (T-031)_
 | T-025 | Import an EQ from an Equalizer APO text file | done |
 | T-035 | Export a profile as Equalizer APO text | done |
 | T-030 | `crates/autoeq`: index, search, download, cache | done |
-| T-031 | Add an EQ from AutoEQ: search, preview, import | review |
+| T-031 | Add an EQ from AutoEQ: search, preview, import | done |
+| T-040 | `crates/audio-capture`: loopback, spectrum, motion | review |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M3: review T-031. The next task needs a card.
+M4: review T-040. Then T-041 (command, Channel and spectrum view), which needs a card.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
 
 ## Known issues / open questions
 - Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18).
-- Asymmetric FFT window is simulated only; verify in T-040.
+- The visualizer's estimated latency is 45 ms at 48 kHz and about 48 ms at 44.1 kHz, without Channel, drawing and screen: little is left of the 50 ms of NFR-2 (T-040, for T-041).
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
-- cpal ends the loopback stream when the output device changes, and once did so for an unknown reason; the app must rebuild it (T-002, for T-040).
+- `Capture` calls `on_frame` on its own thread; the callback must not drop the `Capture` (T-040).
+- Live tests of the capture were at 48 kHz only; not tested: no output device, sleep and wake-up (T-040).
 - Peace overwrites `config.txt` (after asking) and drops our Include line (T-005).
 - Debug builds use the folder in `RESONANCE_APO_DIR` instead of the real APO; use it for every test that writes (T-026). `RESONANCE_DATA_DIR` does the same for the data folder (T-022), and lets the build run next to another copy unless `RESONANCE_SINGLE_INSTANCE=1` (T-028).
 - Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026). Lock the profiles first, with `eq_profiles::with` (T-022).

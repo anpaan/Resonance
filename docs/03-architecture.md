@@ -77,14 +77,15 @@ resonance/
 
 ### Visualizer (crates/audio-capture)
 - WASAPI shared-mode loopback on the default render device (follow device changes).
-- Capture with `cpal` (input stream on the default output device). Rebuild the stream with a short backoff on `StreamInvalidated` / `DeviceNotAvailable`; ignore `Xrun`. No packet for 50 ms = silence.
-- Mono downmix → ring buffer → every ~16 ms: FFT size 4096 (≈11.7 Hz bins @48 kHz; lows interpolated), magnitude → dBFS (full-scale sine = 0).
-- Window: asymmetric, 3072-sample half-cosine rise then 1024-sample half-cosine fall (newest samples in the fall). Simulated total latency ~45 ms vs ~56 ms for Hann (NFR-2); verify on real audio in T-040.
+- `Capture::start(config, on_frame)` runs one worker thread that owns the `cpal` stream (input stream on the default output device); dropping it ends both. It starts without a device too.
+- Any error except `Xrun`, `DeviceChanged` and `RealtimeDenied` ends the stream; a new one opens after 100 ms, then 200 ms, up to 2 s between tries. No packet for 50 ms = silence.
+- Mono downmix → ring buffer → every 16 ms: FFT over about 85–93 ms at every sample rate (4096 at 44.1/48 kHz, 8192 at 88.2/96, 16384 at 176.4/192), magnitude → dBFS (full-scale sine = 0, floor −90).
+- Window: asymmetric, half-cosine rise over the first 3/4, half-cosine fall over the newest 1/4. A new sound reaches −6 dB after 32 ms (48 kHz) or 35 ms (44.1 kHz); estimated latency with real audio 45 ms at 48 kHz (NFR-2, T-040).
 - Loopback is post-APO and ignores Windows volume and mute. Bars show the true post-EQ level: no preamp compensation, and they keep moving when muted.
-- Band mapping: N log-spaced bands 20 Hz–20 kHz; each band = max (or RMS) of its bins; low bands interpolate between bins.
-- Smoothing in Rust: attack ~0.6, decay rate in dB/s; peak hold with fall. UI only draws.
-- Sends `Vec<f32>` (bands, dBFS) + optional peaks via `tauri::ipc::Channel`.
-- Silence detection → drop to ~5 Hz updates to save CPU (NFR-1).
+- Band mapping: 32, 64, 96 or 128 log-spaced bands 20 Hz–20 kHz; each band = max of its bins; bands narrower than a bin interpolate; bands above half the sample rate stay at the floor.
+- Motion in Rust, by elapsed time: a rise is shown at once (the window smooths it, more would miss NFR-2), a fall goes at the set dB/s, a peak holds 1 s and then falls at the same speed. UI only draws.
+- T-041 sends the frames (bands and optional peaks, dBFS) via `tauri::ipc::Channel`.
+- Everything at the floor, peaks too → 5 frames a second to save CPU (NFR-1); the first audible packet wakes the thread.
 
 ### AutoEQ (crates/autoeq)
 - Index: `https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md` (~8,850 entries). Line: `- [Name](./path) by Source on Rig` ("on Rig" optional). Split at the first `](./` and the first `) by `; paths may contain literal parentheses. Show source and rig in results.
