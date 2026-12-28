@@ -2795,6 +2795,7 @@ name = "resonance"
 version = "0.1.0"
 dependencies = [
  "apo",
+ "autoeq",
  "eq",
  "image",
  "log",

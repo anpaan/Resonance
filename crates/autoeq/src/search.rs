@@ -22,6 +22,7 @@ struct Item {
     name_chars: usize,
     /// The words of the name without spaces.
     joined_name: String,
+    source_order: (u8, String),
     /// Of name, source and rig.
     words: Vec<String>,
     /// The same words with spaces, for the matcher.
@@ -78,7 +79,7 @@ impl Entries {
                 .cmp(rank_b)
                 .then_with(|| a.name_chars.cmp(&b.name_chars))
                 .then_with(|| a.joined_name.cmp(&b.joined_name))
-                .then_with(|| a.entry.source.cmp(&b.entry.source))
+                .then_with(|| a.source_order.cmp(&b.source_order))
                 .then_with(|| a.entry.path.cmp(&b.entry.path))
         });
         found.truncate(MAX_RESULTS);
@@ -95,6 +96,7 @@ impl Item {
         Self {
             name_chars: entry.name.chars().count(),
             joined_name,
+            source_order: source_order(&entry.source),
             text: words.join(" ").into(),
             words,
             entry,
@@ -123,6 +125,18 @@ impl Item {
         }
         Some(Rank::Score(Reverse(score)))
     }
+}
+
+/// For results that differ only in the source. AutoEQ's own list of recommended results takes
+/// oratory1990 almost always when it has a choice, and crinacle most often after that.
+fn source_order(source: &str) -> (u8, String) {
+    let source = source.to_lowercase();
+    let group = match source.as_str() {
+        "oratory1990" => 0,
+        "crinacle" => 1,
+        _ => 2,
+    };
+    (group, source)
 }
 
 /// Lower-case words without accents. Letters and digits are separate words, so that "HD600" and
@@ -231,17 +245,32 @@ mod tests {
             assert_eq!(
                 search(query)[..5],
                 [
-                    "Sennheiser HD 600 | Filk",
-                    "Sennheiser HD 600 | crinacle",
                     "Sennheiser HD 600 | oratory1990",
+                    "Sennheiser HD 600 | crinacle",
+                    "Sennheiser HD 600 | Filk",
                     "Sennheiser HD600 (2020) | crinacle",
                     "Sennheiser HD 600 (2020) | Kuulokenurkka",
                 ],
                 "{query}"
             );
         }
-        assert_eq!(search("wh1000xm4")[0], "Sony WH-1000XM4 | Rtings");
+        assert_eq!(search("wh1000xm4")[0], "Sony WH-1000XM4 | oratory1990");
         assert_eq!(search("aur audio")[0], "AüR Audio Aure | Kazi");
+    }
+
+    #[test]
+    fn the_order_of_the_sources() {
+        let sources = ["Zed", "crinacle", "alpha", "Rtings", "Beta", "oratory1990"];
+        let lines: String = sources
+            .iter()
+            .map(|s| format!("- [A 1](./{s}/A) by {s}\n"))
+            .collect();
+        let found = Entries::new(index::parse(&lines).0).search("a1");
+        let found: Vec<_> = found.iter().map(|e| e.source.as_str()).collect();
+        assert_eq!(
+            found,
+            ["oratory1990", "crinacle", "alpha", "Beta", "Rtings", "Zed"]
+        );
     }
 
     #[test]
@@ -259,9 +288,9 @@ mod tests {
         assert_eq!(
             search("moondrop aria"),
             [
-                "Moondrop Aria | Super Review",
-                "Moondrop Aria | crinacle",
                 "Moondrop Aria | oratory1990",
+                "Moondrop Aria | crinacle",
+                "Moondrop Aria | Super Review",
                 "Moondrop Aria 2 | Super Review",
                 "Moondrop Aria (2021) | crinacle",
                 "Moondrop Aria Snow Edition | crinacle",
@@ -282,7 +311,7 @@ mod tests {
 
     #[test]
     fn parts_of_words_and_missing_letters_still_match() {
-        assert_eq!(search("bless")[0], "Moondrop Blessing 2 | crinacle");
+        assert_eq!(search("bless")[0], "Moondrop Blessing 2 | oratory1990");
         assert_eq!(search("senheiser 650"), ["Sennheiser HD 650 | oratory1990"]);
     }
 

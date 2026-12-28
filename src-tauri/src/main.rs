@@ -3,6 +3,7 @@
 
 mod accent;
 mod app_settings;
+mod auto_eq;
 mod commands;
 mod eq_export;
 mod eq_import;
@@ -26,6 +27,7 @@ fn main() {
         .manage(media::Media::default())
         .manage(eq_profiles::Profiles::default())
         .manage(eq_setup::WriteLock::default())
+        .manage(auto_eq::Shared::default())
         .register_uri_scheme_protocol("cover", media::cover_protocol)
         .setup(|app| {
             log::info!("Resonance {} started", app.package_info().version);
@@ -55,7 +57,10 @@ fn main() {
             eq_profiles::eq_select,
             eq_profiles::eq_bypass,
             eq_profiles::eq_response,
-            eq_export::eq_export
+            eq_export::eq_export,
+            auto_eq::autoeq_load,
+            auto_eq::autoeq_search,
+            auto_eq::autoeq_fetch
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

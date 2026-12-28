@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
+  import AutoEqSearch from './AutoEqSearch.svelte'
   import { formatDb } from './eq-curve'
   import { addFilter, setPreamp } from './eq-edit'
   import FilterTable from './FilterTable.svelte'
@@ -18,6 +19,10 @@
 
   let table = $state<FilterTable>()
   let addButton = $state<HTMLButtonElement>()
+  let actions = $state<ProfileActions>()
+  let search = $state<AutoEqSearch>()
+  /** The AutoEQ search is in place of the curve and the table. */
+  let searching = $state(false)
 
   const profile = $derived(profiles.selected)
   const bypass = $derived(profiles.state?.bypass ?? false)
@@ -28,7 +33,20 @@
   $effect.pre(() => {
     void profileId
     selectedFilter = null
+    untrack(closeSearch)
   })
+
+  function openSearch(): void {
+    searching = true
+    // If it was open already. A new one does this itself.
+    search?.focusField()
+  }
+
+  function closeSearch(): void {
+    if (!searching) return
+    searching = false
+    void actions?.giveFocusBack()
+  }
 
   async function add(): Promise<void> {
     editProfile(addFilter)
@@ -45,7 +63,12 @@
 </script>
 
 {#if profiles.state && profile}
-  <ProfileActions {profile} last={profiles.state.profiles.length === 1}>
+  <ProfileActions
+    {profile}
+    last={profiles.state.profiles.length === 1}
+    onautoeq={openSearch}
+    bind:this={actions}
+  >
     {#snippet header(menu)}
       <header>
         <h1 class="name" title={profile.name}>{profile.name}</h1>
@@ -105,58 +128,62 @@
     </div>
   {/if}
 
-  <!-- A new profile gets new parts, so that nothing typed or dragged for the old one stays. -->
-  {#key profile.id}
-    <ResponseCurve
-      {profile}
-      points={profiles.response?.points ?? []}
-      {bypass}
-      selected={selectedFilter}
-      onselect={(index) => (selectedFilter = index)}
-    />
-
-    <div class="tools">
-      <button type="button" class="action" bind:this={addButton} onclick={() => void add()}>
-        Add filter
-      </button>
-      {#if bypass}
-        <span class="note">Preamp 0.0 dB while bypassed</span>
-      {/if}
-      <label>
-        <input
-          type="checkbox"
-          checked={profile.auto_preamp}
-          onchange={(event) => setAutomaticPreamp(event.currentTarget.checked)}
-        />
-        Automatic preamp
-      </label>
-      <div class={['preamp', { bypass }]}>
-        {#if !profile.auto_preamp}
-          <NumberField
-            kind="preamp"
-            label="Preamp"
-            value={profile.preamp_db}
-            profileId={profile.id}
-            onchange={(db) => editProfile((old) => setPreamp(old, db))}
-          />
-        {:else if profiles.response}
-          <span>{formatDb(profiles.response.preamp_db)}</span>
-        {/if}
-      </div>
-    </div>
-
-    {#if profile.filters.length === 0}
-      <p>This profile has no filters.</p>
-    {:else}
-      <FilterTable
+  {#if searching}
+    <AutoEqSearch onclose={closeSearch} bind:this={search} />
+  {:else}
+    <!-- A new profile gets new parts, so that nothing typed or dragged for the old one stays. -->
+    {#key profile.id}
+      <ResponseCurve
         {profile}
+        points={profiles.response?.points ?? []}
+        {bypass}
         selected={selectedFilter}
         onselect={(index) => (selectedFilter = index)}
-        onlastremoved={() => addButton?.focus()}
-        bind:this={table}
       />
-    {/if}
-  {/key}
+
+      <div class="tools">
+        <button type="button" class="action" bind:this={addButton} onclick={() => void add()}>
+          Add filter
+        </button>
+        {#if bypass}
+          <span class="note">Preamp 0.0 dB while bypassed</span>
+        {/if}
+        <label>
+          <input
+            type="checkbox"
+            checked={profile.auto_preamp}
+            onchange={(event) => setAutomaticPreamp(event.currentTarget.checked)}
+          />
+          Automatic preamp
+        </label>
+        <div class={['preamp', { bypass }]}>
+          {#if !profile.auto_preamp}
+            <NumberField
+              kind="preamp"
+              label="Preamp"
+              value={profile.preamp_db}
+              profileId={profile.id}
+              onchange={(db) => editProfile((old) => setPreamp(old, db))}
+            />
+          {:else if profiles.response}
+            <span>{formatDb(profiles.response.preamp_db)}</span>
+          {/if}
+        </div>
+      </div>
+
+      {#if profile.filters.length === 0}
+        <p>This profile has no filters.</p>
+      {:else}
+        <FilterTable
+          {profile}
+          selected={selectedFilter}
+          onselect={(index) => (selectedFilter = index)}
+          onlastremoved={() => addButton?.focus()}
+          bind:this={table}
+        />
+      {/if}
+    {/key}
+  {/if}
 {:else}
   <h1>EQ</h1>
   {#if profiles.error}

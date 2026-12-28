@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-28 by Claude Code (T-030)_
+_Last updated: 2026-12-28 by Claude Code (T-031)_
 
 ## Milestone
 **M3 — AutoEQ.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build).
@@ -33,12 +33,13 @@ _Last updated: 2026-12-28 by Claude Code (T-030)_
 | T-028 | Save theme and accent; only one running copy | done |
 | T-025 | Import an EQ from an Equalizer APO text file | done |
 | T-035 | Export a profile as Equalizer APO text | done |
-| T-030 | `crates/autoeq`: index, search, download, cache | review |
+| T-030 | `crates/autoeq`: index, search, download, cache | done |
+| T-031 | Add an EQ from AutoEQ: search, preview, import | review |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M3: review T-030. After that T-031, the AutoEQ commands and UI (needs a card).
+M3: review T-031. The next task needs a card.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -53,6 +54,7 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Every write in APO's folder, `active.txt` included, must hold `eq_setup::WriteLock` (T-026). Lock the profiles first, with `eq_profiles::with` (T-022).
 - Fresh clone: `pnpm install` and `pnpm build:ui` before any cargo command (Tauri reads `ui/dist` at compile time).
 - CSP applies only to built apps, not `tauri dev`; check CSP-sensitive UI with `pnpm tauri build --debug --no-bundle` or a release build.
+- To test slow or no network: `ureq` uses `HTTPS_PROXY`, so a local proxy can delay or cut it (T-031).
 - The snap layout menu does not open when hovering our maximise button; Win+Z and dragging to an edge do the same (T-029).
 - After a damaged `eq.json` profile ids start at 1 again, so a device mapping could point to the wrong profile (T-022, for T-051).
 - While Svelte removes a component, `$state` values read there are the old ones. Start changes after it, with `queueMicrotask` (T-034).

@@ -14,6 +14,7 @@ use std::{
 };
 
 use eq::apo::{self, ParsedEq};
+use serde::Serialize;
 
 use cache::{Cache, IndexInfo, Results};
 use http::{Http, Https, Response};
@@ -47,7 +48,7 @@ pub enum Error {
 }
 
 /// The index in use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct IndexStatus {
     pub entries: usize,
     /// When it was last known to be current, in seconds since 1970. `None` if that was lost.
