@@ -31,23 +31,114 @@ pub enum Accent {
     Rose,
 }
 
+/// An enum that is one of a few numbers in JSON.
+macro_rules! number_choice {
+    ($(#[$meta:meta])* $name:ident {
+        $($(#[$variant_meta:meta])* $variant:ident = $number:literal,)+
+    }) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+        #[serde(into = "u16", try_from = "u16")]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant = $number,)+
+        }
+
+        impl From<$name> for u16 {
+            fn from(value: $name) -> Self {
+                value as u16
+            }
+        }
+
+        impl TryFrom<u16> for $name {
+            type Error = String;
+
+            fn try_from(number: u16) -> Result<Self, String> {
+                match number {
+                    $($number => Ok(Self::$variant),)+
+                    _ => Err(format!("{number} is not one of the choices")),
+                }
+            }
+        }
+    };
+}
+
+number_choice! {
+    /// How many bars there are.
+    Bands {
+        B32 = 32,
+        #[default]
+        B64 = 64,
+        B96 = 96,
+        B128 = 128,
+    }
+}
+
+number_choice! {
+    /// How far down the dB axis goes from 0 dBFS.
+    Range {
+        Db60 = 60,
+        Db75 = 75,
+        #[default]
+        Db90 = 90,
+    }
+}
+
+number_choice! {
+    /// How fast bars and peaks fall, in dB per second.
+    Decay {
+        Slow = 20,
+        #[default]
+        Normal = 40,
+        Fast = 80,
+    }
+}
+
+/// How the spectrum looks (FR-44).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Visualizer {
+    pub bands: Bands,
+    pub range: Range,
+    pub decay: Decay,
+    pub peak_hold: bool,
+}
+
+impl Default for Visualizer {
+    fn default() -> Self {
+        Self {
+            bands: Bands::default(),
+            range: Range::default(),
+            decay: Decay::default(),
+            peak_hold: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppSettings {
     pub theme: Theme,
     pub accent: Accent,
+    pub visualizer: Visualizer,
 }
 
 impl AppSettings {
     /// A missing or unknown value gives the default for that field only.
     fn from_json(json: &Value) -> Self {
-        fn field<T: DeserializeOwned + Default>(json: &Value, name: &str) -> T {
+        fn field<T: DeserializeOwned>(json: &Value, name: &str, default: T) -> T {
             json.get(name)
                 .and_then(|value| T::deserialize(value).ok())
-                .unwrap_or_default()
+                .unwrap_or(default)
         }
+        let default = Self::default();
+        let visualizer = json.get("visualizer").unwrap_or(&Value::Null);
         Self {
-            theme: field(json, "theme"),
-            accent: field(json, "accent"),
+            theme: field(json, "theme", default.theme),
+            accent: field(json, "accent", default.accent),
+            visualizer: Visualizer {
+                bands: field(visualizer, "bands", default.visualizer.bands),
+                range: field(visualizer, "range", default.visualizer.range),
+                decay: field(visualizer, "decay", default.visualizer.decay),
+                peak_hold: field(visualizer, "peak_hold", default.visualizer.peak_hold),
+            },
         }
     }
 }
@@ -170,9 +261,16 @@ mod tests {
 
     use super::*;
 
-    const LIGHT_ROSE: AppSettings = AppSettings {
+    /// No value is the default.
+    const CHANGED: AppSettings = AppSettings {
         theme: Theme::Light,
         accent: Accent::Rose,
+        visualizer: Visualizer {
+            bands: Bands::B128,
+            range: Range::Db60,
+            decay: Decay::Fast,
+            peak_hold: false,
+        },
     };
 
     /// A data folder that does not exist yet, removed on drop.
@@ -227,7 +325,13 @@ mod tests {
             *store.settings(),
             AppSettings {
                 theme: Theme::Dark,
-                accent: Accent::Cover
+                accent: Accent::Cover,
+                visualizer: Visualizer {
+                    bands: Bands::B64,
+                    range: Range::Db90,
+                    decay: Decay::Normal,
+                    peak_hold: true,
+                },
             }
         );
         assert!(store.problem().is_none());
@@ -245,11 +349,20 @@ mod tests {
                 (Accent::Blue, "blue"),
                 (Accent::Rose, "rose"),
             ] {
-                let settings = AppSettings { theme, accent };
+                let settings = AppSettings {
+                    theme,
+                    accent,
+                    ..CHANGED
+                };
                 tmp.open().set(settings.clone()).unwrap();
                 assert_eq!(
                     serde_json::from_str::<Value>(&tmp.text()).unwrap(),
-                    json!({ "version": 1, "theme": theme_text, "accent": accent_text })
+                    json!({
+                        "version": 1,
+                        "theme": theme_text,
+                        "accent": accent_text,
+                        "visualizer": { "bands": 128, "range": 60, "decay": 80, "peak_hold": false },
+                    })
                 );
                 let store = tmp.open();
                 assert_eq!(*store.settings(), settings);
@@ -257,6 +370,75 @@ mod tests {
             }
         }
         assert_eq!(tmp.names(), [FILE]);
+    }
+
+    #[test]
+    fn every_visualizer_value_is_there_after_loading_again() {
+        fn check(name: &str, value: Value, change: impl FnOnce(&mut Visualizer)) {
+            let tmp = TempDir::new();
+            let mut settings = CHANGED;
+            change(&mut settings.visualizer);
+            tmp.open().set(settings.clone()).unwrap();
+            let json: Value = serde_json::from_str(&tmp.text()).unwrap();
+            assert_eq!(json["visualizer"][name], value);
+            assert_eq!(*tmp.open().settings(), settings);
+        }
+        check("bands", json!(32), |v| v.bands = Bands::B32);
+        check("bands", json!(64), |v| v.bands = Bands::B64);
+        check("bands", json!(96), |v| v.bands = Bands::B96);
+        check("bands", json!(128), |v| v.bands = Bands::B128);
+        check("range", json!(60), |v| v.range = Range::Db60);
+        check("range", json!(75), |v| v.range = Range::Db75);
+        check("range", json!(90), |v| v.range = Range::Db90);
+        check("decay", json!(20), |v| v.decay = Decay::Slow);
+        check("decay", json!(40), |v| v.decay = Decay::Normal);
+        check("decay", json!(80), |v| v.decay = Decay::Fast);
+        check("peak_hold", json!(true), |v| v.peak_hold = true);
+        check("peak_hold", json!(false), |v| v.peak_hold = false);
+    }
+
+    /// Loads a file with this `visualizer`. The theme and accent in it must be kept.
+    fn load_visualizer(visualizer: Option<Value>) -> Visualizer {
+        let mut json = json!({ "version": 1, "theme": "light", "accent": "rose" });
+        if let Some(visualizer) = visualizer {
+            json["visualizer"] = visualizer;
+        }
+        let store = TempDir::with(&json.to_string()).open();
+        assert!(store.problem().is_none(), "{json}");
+        let settings = store.settings().clone();
+        assert_eq!(settings.theme, Theme::Light, "{json}");
+        assert_eq!(settings.accent, Accent::Rose, "{json}");
+        settings.visualizer
+    }
+
+    #[test]
+    fn a_missing_visualizer_gives_its_defaults_only() {
+        for visualizer in [None, Some(json!(null)), Some(json!(7)), Some(json!({}))] {
+            assert_eq!(load_visualizer(visualizer), Visualizer::default());
+        }
+    }
+
+    #[test]
+    fn a_bad_visualizer_value_gives_the_default_for_that_field_only() {
+        let good = json!({ "bands": 128, "range": 60, "decay": 80, "peak_hold": false });
+        assert_eq!(load_visualizer(Some(good.clone())), CHANGED.visualizer);
+        for name in ["bands", "range", "decay", "peak_hold"] {
+            let mut expected = CHANGED.visualizer;
+            match name {
+                "bands" => expected.bands = Bands::B64,
+                "range" => expected.range = Range::Db90,
+                "decay" => expected.decay = Decay::Normal,
+                _ => expected.peak_hold = true,
+            }
+            let mut without = good.clone();
+            without.as_object_mut().unwrap().remove(name);
+            assert_eq!(load_visualizer(Some(without)), expected, "no {name}");
+            for bad in ["null", "0", "65", "-60", "64.5", "1e9", "\"64\"", "[]"] {
+                let mut with_bad = good.clone();
+                with_bad[name] = serde_json::from_str(bad).unwrap();
+                assert_eq!(load_visualizer(Some(with_bad)), expected, "{name}: {bad}");
+            }
+        }
     }
 
     #[test]
@@ -283,7 +465,11 @@ mod tests {
             let store = TempDir::with(content).open();
             assert_eq!(
                 *store.settings(),
-                AppSettings { theme, accent },
+                AppSettings {
+                    theme,
+                    accent,
+                    ..AppSettings::default()
+                },
                 "{content}"
             );
             assert!(store.problem().is_none(), "{content}");
@@ -295,7 +481,8 @@ mod tests {
         let tmp =
             TempDir::with(r#"{ "version": 1, "theme": "light", "accent": "rose", "tray": true }"#);
         let mut store = tmp.open();
-        assert_eq!(*store.settings(), LIGHT_ROSE);
+        assert_eq!(store.settings().theme, Theme::Light);
+        assert_eq!(store.settings().accent, Accent::Rose);
         assert!(store.problem().is_none());
         store.set(AppSettings::default()).unwrap();
         assert_eq!(*tmp.open().settings(), AppSettings::default());
@@ -309,19 +496,16 @@ mod tests {
             assert!(matches!(store.problem(), Some(AppProblem::Damaged(_))));
             assert_eq!(*store.settings(), AppSettings::default());
             assert_eq!(tmp.text(), content);
-            store.set(LIGHT_ROSE).unwrap();
-            assert_eq!(*tmp.open().settings(), LIGHT_ROSE);
+            store.set(CHANGED).unwrap();
+            assert_eq!(*tmp.open().settings(), CHANGED);
             assert_eq!(tmp.names(), [FILE]);
         }
     }
 
     fn assert_not_saved(mut store: AppSettingsStore) {
         assert_eq!(*store.settings(), AppSettings::default());
-        assert!(matches!(
-            store.set(LIGHT_ROSE),
-            Err(AppSaveError::LeftAlone)
-        ));
-        assert_eq!(*store.settings(), LIGHT_ROSE);
+        assert!(matches!(store.set(CHANGED), Err(AppSaveError::LeftAlone)));
+        assert_eq!(*store.settings(), CHANGED);
     }
 
     #[test]
@@ -363,15 +547,15 @@ mod tests {
             .open(tmp.file())
             .unwrap();
         assert!(matches!(
-            store.set(LIGHT_ROSE),
+            store.set(CHANGED),
             Err(AppSaveError::Write { .. })
         ));
-        assert_eq!(*store.settings(), LIGHT_ROSE);
+        assert_eq!(*store.settings(), CHANGED);
         assert_eq!(tmp.text(), before);
         assert_eq!(tmp.names(), [FILE]);
 
         drop(reader);
-        store.set(LIGHT_ROSE).unwrap();
-        assert_eq!(*tmp.open().settings(), LIGHT_ROSE);
+        store.set(CHANGED).unwrap();
+        assert_eq!(*tmp.open().settings(), CHANGED);
     }
 }

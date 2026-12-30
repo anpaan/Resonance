@@ -54,7 +54,7 @@ resonance/
 - `%APPDATA%\io.github.anpaan.resonance\` (Tauri's `app_data_dir()`). Debug builds use the folder in `RESONANCE_DATA_DIR` instead, if it is set.
 - `eq.json`: `{ version: 1, next_id, selected, bypass, profiles }`, written at the first change, atomically. Always at least one profile. Ids come from `next_id` and are never used again.
 - A damaged file is renamed to `eq-damaged-NNN.json` and a new store started. A file with a newer version, or one that cannot be read, is left alone and changes stay in memory.
-- `settings.json`: `{ version: 1, theme: dark|light, accent: cover|teal|amber|blue|rose }`, written like `eq.json`. A missing or unknown value gives the default for that field, so a new field needs no new version. A damaged file gives the defaults and is replaced at the next change. A file with a newer version, or one that cannot be read, is never overwritten; `settings_set` then rejects, but the settings stay in use until the app closes.
+- `settings.json`: `{ version: 1, theme: dark|light, accent: cover|teal|amber|blue|rose, visualizer: { bands: 32|64|96|128, range: 60|75|90, decay: 20|40|80, peak_hold } }`, written like `eq.json`. A missing or unknown value gives the default for that field, so a new field needs no new version. A damaged file gives the defaults and is replaced at the next change. A file with a newer version, or one that cannot be read, is never overwritten; `settings_set` then rejects, but the settings stay in use until the app closes.
 - One running copy, because two would overwrite each other's files: `tauri-plugin-single-instance`, registered before every other plugin. A second copy ends before it touches a file, and the first one shows its window. Debug builds with `RESONANCE_DATA_DIR` skip this unless `RESONANCE_SINGLE_INSTANCE=1`.
 
 ### Now playing (crates/media)
@@ -131,11 +131,11 @@ resonance/
 | cmd | `eq_export` | `{profile}` → `false` if cancelled, `true` if written. Opens the save dialog and writes the text that `active.txt` would get without bypass, with CRLF. The profile does not have to be saved; files in APO's config folder are refused |
 | cmd | `eq_preview` | `{profile}` → nothing. Not saved |
 | cmd | `eq_response` | `{profile}` → `{points: [{freq, gain_db}], preamp_db}` |
-| cmd | `spectrum_subscribe` | `{channel}` → id. The channel gets `{bands: [number], peaks: [number]}` in tenths of a dBFS, `peaks` empty without peak hold |
+| cmd | `spectrum_subscribe` | `{config: {bands, decay, peak_hold}, channel}` → id. `config` comes from the page, because its save of the settings can still be on its way; a value the capture refuses is logged and gives no frames. The channel gets `{bands: [number], peaks: [number]}` in tenths of a dBFS, `peaks` empty without peak hold |
 | cmd | `spectrum_unsubscribe` | `{id}` → nothing. An older id does nothing |
 | cmd | `autoeq_load` | `{refresh}` → `{entries, date: number\|null, stale}`. Only when the AutoEQ search opens or the user asks. The three `autoeq_*` commands share one mutex, so each can wait for a download of another; no other lock is taken while it is held |
 | cmd | `autoeq_search` | `{query}` → `[{name, source, rig: string\|null, path}]` |
 | cmd | `autoeq_fetch` | `{path}` → `{preamp_db: number\|null, filters, skipped}`, like `eq_import_pick`. Changes nothing; `eq_import` adds the profile |
 | cmd | `lyrics_get` | track key → lyrics |
 | evt | `device_changed` | `{id, name, profile_id?}` |
-| cmd | `settings_get` `settings_set` | none → `{theme, accent}` / `{settings: {theme, accent}}` → nothing. Always all settings |
+| cmd | `settings_get` `settings_set` | none → `{theme, accent, visualizer}` / `{settings: {theme, accent, visualizer}}` → nothing. Always all settings |

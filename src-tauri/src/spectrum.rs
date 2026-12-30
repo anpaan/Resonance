@@ -8,8 +8,27 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use audio_capture::{Capture, Config, Frame};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{ipc::Channel, AppHandle, Manager, Runtime, State, Webview, Window, WindowEvent};
+
+/// How the page wants its frames. `Capture::start` checks the values.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SpectrumConfig {
+    bands: usize,
+    /// dB per second.
+    decay: f32,
+    peak_hold: bool,
+}
+
+impl From<SpectrumConfig> for Config {
+    fn from(config: SpectrumConfig) -> Self {
+        Self {
+            bands: config.bands,
+            decay: config.decay,
+            peak_hold: config.peak_hold,
+        }
+    }
+}
 
 /// Levels in tenths of a dBFS, lowest band first. Short, so that Tauri sends it directly.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -51,7 +70,8 @@ mod timing {
     }
 }
 
-/// Who wants frames, and whether anybody can see them. `C` is the way to the subscriber.
+/// Who wants frames, and whether anybody can see them. `C` is what a capture for the subscriber
+/// needs.
 struct Wanted<C> {
     last_id: u32,
     subscriber: Option<(u32, C)>,
@@ -141,7 +161,10 @@ impl<C> Wanted<C> {
     }
 }
 
-pub struct Spectrum(Arc<Shared<Channel<SpectrumFrame>>>);
+/// What frames to send, and the way to the page.
+type Subscriber = (SpectrumConfig, Channel<SpectrumFrame>);
+
+pub struct Spectrum(Arc<Shared<Subscriber>>);
 
 impl Default for Spectrum {
     fn default() -> Self {
@@ -169,20 +192,16 @@ pub fn start(app: &AppHandle) {
     let shared = app.state::<Spectrum>().0.clone();
     let spawned = thread::Builder::new()
         .name("spectrum".into())
-        .spawn(move || shared.run(|id, channel| capture(&shared, id, channel)));
+        .spawn(move || shared.run(|id, to| capture(&shared, id, to)));
     if let Err(error) = spawned {
         log::error!("spectrum unavailable: {error}");
     }
 }
 
-fn capture(
-    shared: &Arc<Shared<Channel<SpectrumFrame>>>,
-    id: u32,
-    channel: Channel<SpectrumFrame>,
-) -> Running {
+fn capture(shared: &Arc<Shared<Subscriber>>, id: u32, (config, channel): Subscriber) -> Running {
     let shared = shared.clone();
     let mut failed = false;
-    let started = Capture::start(Config::default(), move |frame| {
+    let started = Capture::start(config.into(), move |frame| {
         if failed {
             return;
         }
@@ -207,10 +226,15 @@ fn capture(
     }
 }
 
-/// Frames go to `channel` until `spectrum_unsubscribe`, or until another one subscribes.
+/// Frames go to `channel` until `spectrum_unsubscribe`, or until another one subscribes. None come
+/// if the capture refuses `config`; the log says why.
 #[tauri::command]
-pub fn spectrum_subscribe(spectrum: State<'_, Spectrum>, channel: Channel<SpectrumFrame>) -> u32 {
-    spectrum.0.subscribe(channel)
+pub fn spectrum_subscribe(
+    spectrum: State<'_, Spectrum>,
+    config: SpectrumConfig,
+    channel: Channel<SpectrumFrame>,
+) -> u32 {
+    spectrum.0.subscribe((config, channel))
 }
 
 #[tauri::command]
