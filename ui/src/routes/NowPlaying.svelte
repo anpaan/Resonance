@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // Outside the component, so that the choice outlasts a change of tab.
+  let panel = $state<'lyrics' | 'spectrum'>('lyrics')
+</script>
+
 <script lang="ts">
   import { untrack } from 'svelte'
   import Cover from '../lib/Cover.svelte'
@@ -5,6 +10,7 @@
   import { media } from '../lib/media.svelte'
   import { formatTime, shownPosition, type Shown } from '../lib/position'
   import { profiles } from '../lib/profiles.svelte'
+  import Spectrum from '../lib/Spectrum.svelte'
   import TrackControls from '../lib/TrackControls.svelte'
 
   const REFRESH_MS = 250
@@ -21,7 +27,6 @@
   const now = $derived(media.current)
   const error = $derived(media.error || profiles.problem)
 
-  let panel = $state<'lyrics' | 'spectrum'>('lyrics')
   let shown = $state.raw<Shown | null>(null)
 
   const position = $derived(shown?.position_ms ?? 0)
@@ -127,7 +132,7 @@
       {#if panel === 'lyrics'}
         <p class="lyrics">Lyrics will appear here.</p>
       {:else}
-        <div class="plot"></div>
+        <div class="plot"><Spectrum compact /></div>
       {/if}
     </section>
 
@@ -352,6 +357,8 @@
 
   .plot {
     flex: 1;
+    min-height: 0;
+    margin-top: 16px;
     border-bottom: 1px solid var(--line-strong);
   }
 </style>
