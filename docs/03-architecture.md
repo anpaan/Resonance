@@ -86,7 +86,7 @@ resonance/
 - Motion in Rust, by elapsed time: a rise is shown at once (the window smooths it, more would miss NFR-2), a fall goes at the set dB/s, a peak holds 1 s and then falls at the same speed. UI only draws.
 - `src-tauri/src/spectrum.rs` sends the frames through `tauri::ipc::Channel`, in tenths of a dBFS as whole numbers (about 650 bytes with 64 bands, far below the 8 KB that Tauri sends directly). There is one subscriber; a new one replaces it.
 - The capture runs only while the spectrum is on the page and the window is not minimised. Commands and window events only change what is wanted; the thread `spectrum` starts and drops the `Capture`. A page load removes the subscriber.
-- `ui/src/lib/Spectrum.svelte`: canvas for bars and caps, SVG for the axes. A frame is drawn when it arrives, at most once per display frame. `RESONANCE_SPECTRUM_TIMING` in debug builds adds `sent_ms` to each frame; the page then fires `spectrum-drawn` after drawing it.
+- `ui/src/lib/Spectrum.svelte`: canvas for bars and caps, SVG for the axes. `compact`, for Now Playing, has no axes and fills its container from edge to edge. A frame is drawn when it arrives, at most once per display frame. `RESONANCE_SPECTRUM_TIMING` in debug builds adds `sent_ms` to each frame; the page then fires `spectrum-drawn` after drawing it.
 - Everything at the floor, peaks too → 5 frames a second to save CPU (NFR-1); the first audible packet wakes the thread.
 
 ### AutoEQ (crates/autoeq)

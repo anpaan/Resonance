@@ -1,6 +1,7 @@
 <!--
-  The live spectrum, as large as its container. Captures only while it is on the page; Rust pauses
-  it while the window is minimised.
+  The live spectrum, as large as its container. `compact` leaves out the axes and the space for
+  them, so the plot fills the container from edge to edge. Captures only while it is on the page;
+  Rust pauses it while the window is minimised.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
@@ -9,8 +10,14 @@
   import { bandAt, bandText, DB_TICKS, edgeToX, levelToY, tooltipPlace } from './spectrum'
 
   /** Room for the labels around the plot. Multiples of 4 are whole pixels at 125 % scaling. */
-  const SPACE = { left: 52, right: 20, top: 12, bottom: 28 }
+  const AXES_SPACE = { left: 52, right: 20, top: 12, bottom: 28 }
+  const NO_SPACE = { left: 0, right: 0, top: 0, bottom: 0 }
   const CAP_HEIGHT = 2
+  const LABEL = 'Live spectrum, 20 Hz to 20 kHz'
+
+  let { compact = false }: { compact?: boolean } = $props()
+
+  const space = $derived(compact ? NO_SPACE : AXES_SPACE)
 
   let width = $state(0)
   let height = $state(0)
@@ -29,8 +36,8 @@
   let tipHeight = $state(0)
 
   const plot = $derived({
-    width: Math.max(width - SPACE.left - SPACE.right, 0),
-    height: Math.max(height - SPACE.top - SPACE.bottom, 0),
+    width: Math.max(width - space.left - space.right, 0),
+    height: Math.max(height - space.top - space.bottom, 0),
   })
   const columns = $derived(FREQ_TICKS.map((freq) => ({ freq, x: freqToX(freq, plot.width) })))
   const rows = $derived(DB_TICKS.map((db) => ({ db, y: levelToY(db * 10, plot.height) })))
@@ -119,28 +126,37 @@
   }
 </script>
 
-<div class="spectrum" bind:clientWidth={width} bind:clientHeight={height}>
-  <svg {width} {height} role="img" aria-label="Live spectrum, 20 Hz to 20 kHz">
-    <g transform={`translate(${SPACE.left} ${SPACE.top})`}>
-      {#each columns as { freq, x } (freq)}
-        <line x1={x} x2={x} y1="0" y2={plot.height} />
-        <text {x} y={plot.height + 18} text-anchor="middle">{freqTickLabel(freq)}</text>
-      {/each}
-      <text x="0" y={plot.height + 18}>Hz</text>
-      {#each rows as { db, y } (db)}
-        <line x1="0" x2={plot.width} y1={y} y2={y} />
-        <text x="-8" {y} dy="0.35em" text-anchor="end">
-          {dbTickLabel(db)}{db === 0 ? ' dB' : ''}
-        </text>
-      {/each}
-    </g>
-  </svg>
+<!-- Without the SVG the label is here. -->
+<div
+  class="spectrum"
+  role={compact ? 'img' : undefined}
+  aria-label={compact ? LABEL : undefined}
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+>
+  {#if !compact}
+    <svg {width} {height} role="img" aria-label={LABEL}>
+      <g transform={`translate(${space.left} ${space.top})`}>
+        {#each columns as { freq, x } (freq)}
+          <line x1={x} x2={x} y1="0" y2={plot.height} />
+          <text {x} y={plot.height + 18} text-anchor="middle">{freqTickLabel(freq)}</text>
+        {/each}
+        <text x="0" y={plot.height + 18}>Hz</text>
+        {#each rows as { db, y } (db)}
+          <line x1="0" x2={plot.width} y1={y} y2={y} />
+          <text x="-8" {y} dy="0.35em" text-anchor="end">
+            {dbTickLabel(db)}{db === 0 ? ' dB' : ''}
+          </text>
+        {/each}
+      </g>
+    </svg>
+  {/if}
   <div
     class="plot"
-    style:left="{SPACE.left}px"
-    style:top="{SPACE.top}px"
-    style:width="{plot.width}px"
-    style:height="{plot.height}px"
+    style:left="{space.left}px"
+    style:top="{space.top}px"
+    style:width={compact ? '100%' : `${plot.width}px`}
+    style:height={compact ? '100%' : `${plot.height}px`}
   >
     <canvas bind:this={canvas} {onpointermove} onpointerleave={() => (pointer = null)}></canvas>
     {#if tip && tipText}

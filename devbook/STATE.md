@@ -1,6 +1,6 @@
 # STATE — read this first
 
-_Last updated: 2026-12-28 by Claude Code (T-041)_
+_Last updated: 2026-12-31 by Claude Code (T-043)_
 
 ## Milestone
 **M4 — Visualizer.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build). M3 (AutoEQ) closed 2026-12-28: Ân tested it with real sound (import, switching back to the old profile, offline search).
@@ -36,12 +36,13 @@ _Last updated: 2026-12-28 by Claude Code (T-041)_
 | T-030 | `crates/autoeq`: index, search, download, cache | done |
 | T-031 | Add an EQ from AutoEQ: search, preview, import | done |
 | T-040 | `crates/audio-capture`: loopback, spectrum, motion | done |
-| T-041 | Spectrum view in the Visualizer tab | review |
+| T-041 | Spectrum view in the Visualizer tab | done |
+| T-043 | Spectrum panel in Now Playing | review |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M4: review T-041. Then T-043 (spectrum panel in Now Playing) and T-042 (settings, perf pass), which need cards.
+M4: review T-043. Then T-042 (settings, perf pass), which needs a card.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -49,7 +50,8 @@ ADR-001, ADR-002, ADR-003 accepted.
 ## Known issues / open questions
 - Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18).
 - The visualizer's estimated latency is 42 ms at 48 kHz until the bars are drawn, without the screen. Frames come every 8 ms; 16 ms would cost about 3 ms more and save about 1 % CPU of the machine (T-041).
-- Memory of all processes is 195-252 MB, on every tab; NFR-1 allows 200 MB (T-041, for T-042).
+- Memory of all processes is 195-252 MB, on every tab; NFR-1 allows 200 MB. T-041 measured a debug build with a debugging port, so T-042 has to measure again.
+- The Spectrum panel in Now Playing costs more CPU than the Visualizer tab: 4.8 % against 3.2 % of the machine, cause not known (T-043, for T-042).
 - For measurements: a debug build with `CARGO_PROFILE_DEV_OPT_LEVEL=3` is fast and still uses the test folders; `RESONANCE_SPECTRUM_TIMING` adds times to the spectrum frames (T-041).
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - `Capture` calls `on_frame` on its own thread; the callback must not drop the `Capture` (T-040).
