@@ -18,8 +18,9 @@ use stream::{Source, Waker};
 
 /// The lowest level there is, in dBFS. Silence is at the floor.
 pub const FLOOR_DB: f32 = -90.0;
-/// Time between two frames while there is something to show.
-pub const FRAME_TIME: Duration = Duration::from_millis(16);
+/// Time between two frames while there is something to show. Half a display frame at 60 Hz: a
+/// sound waits 4 ms for the next frame on average, not 8 (NFR-2).
+pub const FRAME_TIME: Duration = Duration::from_millis(8);
 /// Time between two frames while everything is at the floor.
 const IDLE_FRAME_TIME: Duration = Duration::from_millis(200);
 
@@ -104,7 +105,7 @@ pub struct Capture {
 impl Capture {
     /// Starts listening. Without a device the bars stay at the floor until there is one.
     ///
-    /// `on_frame` runs on the worker thread, about 60 times a second, or 5 in silence. It must
+    /// `on_frame` runs on the worker thread, about 125 times a second, or 5 in silence. It must
     /// be quick, and must not drop the `Capture`: that waits for the same thread.
     pub fn start<F>(config: Config, on_frame: F) -> Result<Self, CaptureError>
     where

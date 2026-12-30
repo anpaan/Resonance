@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 apo = { path = "../crates/apo" }
+audio-capture = { path = "../crates/audio-capture" }
 autoeq = { path = "../crates/autoeq" }
 eq = { path = "../crates/eq" }
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }

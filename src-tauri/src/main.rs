@@ -12,6 +12,9 @@ mod eq_setup;
 mod logging;
 mod media;
 mod single_instance;
+mod spectrum;
+
+use tauri::webview::PageLoadEvent;
 
 fn main() {
     logging::log_panics();
@@ -28,14 +31,22 @@ fn main() {
         .manage(eq_profiles::Profiles::default())
         .manage(eq_setup::WriteLock::default())
         .manage(auto_eq::Shared::default())
+        .manage(spectrum::Spectrum::default())
         .register_uri_scheme_protocol("cover", media::cover_protocol)
         .setup(|app| {
             log::info!("Resonance {} started", app.package_info().version);
             app_settings::start(app)
                 .inspect_err(|error| log::error!("could not open the window: {error}"))?;
             media::start(app.handle().clone());
+            spectrum::start(app.handle());
             eq_profiles::start(app.handle().clone());
             Ok(())
+        })
+        .on_window_event(spectrum::on_window_event)
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Started {
+                spectrum::on_page_start(webview);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -60,7 +71,9 @@ fn main() {
             eq_export::eq_export,
             auto_eq::autoeq_load,
             auto_eq::autoeq_search,
-            auto_eq::autoeq_fetch
+            auto_eq::autoeq_fetch,
+            spectrum::spectrum_subscribe,
+            spectrum::spectrum_unsubscribe
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
