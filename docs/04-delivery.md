@@ -58,7 +58,8 @@ Each task = one Claude Code session (aim: ≤ ~1–2 h of agent work). Task card
 ## M5 — Lyrics & devices
 | ID | Task |
 |---|---|
-| T-050 | `crates/lyrics` + lyrics panel in Now Playing (synced highlight, plain fallback, cache) |
+| T-050 | `crates/lyrics`: LRCLIB lookup, LRC parser, cache |
+| T-052 | Lyrics panel in Now Playing: synced highlight, auto-scroll, plain fallback, offset |
 | T-051 | `crates/devices` + device→profile mapping + auto-apply |
 
 ## M6 — Polish & release

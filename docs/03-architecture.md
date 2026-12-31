@@ -98,9 +98,12 @@ resonance/
 - HTTP: `ureq` with Windows' own TLS and certificate store, HTTPS only, no retries. Everything blocks, so call it on a worker thread, and only when the user opens the AutoEQ search (NFR-6).
 
 ### Lyrics (crates/lyrics)
-- LRCLIB lookup order: `/api/get` with album → `/api/get` without album → `/api/search`, taking the synced result closest in duration within ±2 s. Prefer `syncedLyrics`, else `plainLyrics`. One request at a time; honor `Retry-After` on 429.
+- LRCLIB lookup, one request at a time, until there is a synced result: `/api/get` with album (if there is one) → `/api/get` without album → `/api/search`. From the search only records within ±2 s whose title and artist fit ours (ignoring case, one may contain the other), the closest duration first. Without a synced result the first plain one counts, then "instrumental", then "not found". "Instrumental" from `/api/get` ends the lookup. Tracks over an hour are only searched, because `/api/get` refuses them.
+- Errors are not "not found": offline, timeout (15 s for a whole request), bad answer and 429 are told apart. After a 429 no request goes out until `Retry-After` is over (60 s without the header). No automatic retries. If a later step fails after plain lyrics were found, those are returned but not stored.
 - User-Agent for LRCLIB and AutoEQ: `Resonance/<version> (https://github.com/anpaan/Resonance)`.
-- LRC parser → `Vec<(ms, line)>`. Cache by `artist|title|duration`.
+- LRC parser → lines with ms and text, sorted. Lines without text are pauses. `[offset:]` is applied, word times are removed; without a usable line the lyrics count as not synced.
+- Cache: one JSON file per track, named by the FNV-1a hash of artist, title, album (lower case, single spaces) and duration in whole seconds. The file repeats these values, so a hash collision counts as missing, as does a damaged file. Synced and instrumental results stay. "Not found" and plain are asked again after 7 days; if that fails, or plain lyrics are no longer found, the old result is used. Errors are never stored.
+- Everything blocks, so call it on a worker thread. Log lines and errors never say which song it is.
 
 ### Devices (crates/devices)
 - `IMMDeviceEnumerator::RegisterEndpointNotificationCallback`; on default render device change → event `device_changed { id, name }`.

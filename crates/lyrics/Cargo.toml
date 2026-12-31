@@ -1,0 +1,18 @@
+[package]
+name = "lyrics"
+version = "0.1.0"
+description = "Finds song lyrics on LRCLIB and keeps them"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dependencies]
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# Windows' own TLS and certificate store, as in `autoeq`.
+ureq = { version = "3", default-features = false, features = ["gzip", "native-tls-no-default"] }
+
+[dev-dependencies]
+tempfile = "3"
