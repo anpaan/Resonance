@@ -7,7 +7,8 @@
   import { onMount } from 'svelte'
   import { spectrumSubscribe, spectrumUnsubscribe, type SpectrumFrame } from './api'
   import { dbTickLabel, FREQ_TICKS, freqTickLabel, freqToX } from './eq-curve'
-  import { bandAt, bandText, DB_TICKS, edgeToX, levelToY, tooltipPlace } from './spectrum'
+  import { settings } from './settings.svelte'
+  import { bandAt, bandText, dbTicks, edgeToX, levelToY, tooltipPlace } from './spectrum'
 
   /** Room for the labels around the plot. Multiples of 4 are whole pixels at 125 % scaling. */
   const AXES_SPACE = { left: 52, right: 20, top: 12, bottom: 28 }
@@ -17,6 +18,7 @@
 
   let { compact = false }: { compact?: boolean } = $props()
 
+  const range = $derived(settings.current.visualizer.range)
   const space = $derived(compact ? NO_SPACE : AXES_SPACE)
 
   let width = $state(0)
@@ -40,7 +42,9 @@
     height: Math.max(height - space.top - space.bottom, 0),
   })
   const columns = $derived(FREQ_TICKS.map((freq) => ({ freq, x: freqToX(freq, plot.width) })))
-  const rows = $derived(DB_TICKS.map((db) => ({ db, y: levelToY(db * 10, plot.height) })))
+  const rows = $derived(
+    dbTicks(range).map((db) => ({ db, y: levelToY(db * 10, range, plot.height) })),
+  )
   const tip = $derived(
     pointer && tooltipPlace(pointer, { width: tipWidth, height: tipHeight }, plot),
   )
@@ -49,7 +53,7 @@
     context = canvas.getContext('2d')
 
     let gone = false
-    const subscribed = spectrumSubscribe((next) => {
+    const subscribed = spectrumSubscribe(settings.current.visualizer, (next) => {
       if (!gone) show(next)
     })
     subscribed.catch((error) => console.error('no spectrum:', error))
@@ -100,11 +104,11 @@
     for (let i = 0; i < bands.length; i++) {
       const x = Math.round(edgeToX(i, bands.length, right))
       const barWidth = Math.round(edgeToX(i + 1, bands.length, right)) - x - gap
-      // At the floor a line stays.
-      const y = Math.min(Math.round(levelToY(bands[i], bottom)), bottom - cap)
+      // At the bottom a line stays.
+      const y = Math.min(Math.round(levelToY(bands[i], range, bottom)), bottom - cap)
       context.fillRect(x, y, barWidth, bottom - y)
       if (i < peaks.length) {
-        const peakY = Math.min(Math.round(levelToY(peaks[i], bottom)), bottom - cap)
+        const peakY = Math.min(Math.round(levelToY(peaks[i], range, bottom)), bottom - cap)
         context.fillRect(x, peakY, barWidth, cap)
       }
     }

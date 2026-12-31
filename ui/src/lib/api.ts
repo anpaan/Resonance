@@ -16,6 +16,17 @@ export interface AppSettings {
   theme: 'dark' | 'light'
   /** `cover` takes the colour from the album cover. */
   accent: 'cover' | 'teal' | 'amber' | 'blue' | 'rose'
+  visualizer: VisualizerSettings
+}
+
+/** Mirrors `settings::app::Visualizer`. */
+export interface VisualizerSettings {
+  bands: 32 | 64 | 96 | 128
+  /** How far down the dB axis goes from 0 dBFS. */
+  range: 60 | 75 | 90
+  /** How fast bars and peaks fall, in dB per second. */
+  decay: 20 | 40 | 80
+  peak_hold: boolean
 }
 
 export function settingsGet(): Promise<AppSettings> {
@@ -265,12 +276,19 @@ export interface SpectrumFrame {
   sent_ms?: number
 }
 
+/** Mirrors `SpectrumConfig` in `src-tauri/src/spectrum.rs`. */
+export type SpectrumConfig = Pick<VisualizerSettings, 'bands' | 'decay' | 'peak_hold'>
+
 /**
  * About 125 frames a second, or 5 in silence, until `spectrumUnsubscribe` with the returned id.
  * Replaces the subscriber there was.
  */
-export function spectrumSubscribe(onframe: (frame: SpectrumFrame) => void): Promise<number> {
-  return invoke<number>('spectrum_subscribe', { channel: new Channel(onframe) })
+export function spectrumSubscribe(
+  { bands, decay, peak_hold }: SpectrumConfig,
+  onframe: (frame: SpectrumFrame) => void,
+): Promise<number> {
+  const config = { bands, decay, peak_hold }
+  return invoke<number>('spectrum_subscribe', { config, channel: new Channel(onframe) })
 }
 
 /** Does nothing if another one has subscribed since. */

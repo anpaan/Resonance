@@ -4,8 +4,12 @@ import { dbTickLabel, MAX_HZ, MIN_HZ } from './eq-curve.ts'
 /** Silence. The same as `FLOOR_DB` in `crates/audio-capture`. */
 export const FLOOR = -900
 
-/** Lines of the grid in dBFS, from the top down. */
-export const DB_TICKS = [0, -15, -30, -45, -60, -75, -90]
+/** Lines of the grid in dBFS, from the top down. `range` is how many dB the axis has. */
+export function dbTicks(range: number): number[] {
+  const ticks = []
+  for (let db = 0; db >= -range; db -= 15) ticks.push(db)
+  return ticks
+}
 
 /** Lower edge in Hz of band `i` out of `count`; the upper edge is that of band `i + 1`. */
 export function bandEdge(i: number, count: number): number {
@@ -21,9 +25,10 @@ export function edgeToX(i: number, count: number, width: number): number {
   return (i / count) * width
 }
 
-/** From the top. Levels beyond the axis sit at its ends. */
-export function levelToY(level: number, height: number): number {
-  return (Math.min(Math.max(level, FLOOR), 0) / FLOOR) * height
+/** From the top. The axis has `range` dB; levels beyond it sit at its ends. */
+export function levelToY(level: number, range: number, height: number): number {
+  const bottom = -range * 10
+  return (Math.min(Math.max(level, bottom), 0) / bottom) * height
 }
 
 /** The band at `x`; beyond the plot, the one at that end. */

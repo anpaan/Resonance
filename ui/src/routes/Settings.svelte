@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { appInfo, type EqStatus } from '../lib/api'
+  import { appInfo, type EqStatus, type VisualizerSettings } from '../lib/api'
   import { eq, refreshEq, restoreEq } from '../lib/eq.svelte'
   import { refreshProfiles } from '../lib/profiles.svelte'
+  import { changeVisualizer, settings } from '../lib/settings.svelte'
   import {
     fixedAccents,
     setAccent,
     setTheme,
-    theme,
     type FixedAccent,
     type Theme,
   } from '../lib/theme.svelte'
@@ -25,6 +25,47 @@
     { value: 'blue', label: 'Blue' },
     { value: 'rose', label: 'Rose' },
   ]
+
+  type Choices<T> = { value: T; label: string }[]
+
+  const bands: Choices<VisualizerSettings['bands']> = [
+    { value: 32, label: '32' },
+    { value: 64, label: '64' },
+    { value: 96, label: '96' },
+    { value: 128, label: '128' },
+  ]
+
+  const ranges: Choices<VisualizerSettings['range']> = [
+    { value: 60, label: '0 to −60 dB' },
+    { value: 75, label: '0 to −75 dB' },
+    { value: 90, label: '0 to −90 dB' },
+  ]
+
+  const decays: Choices<VisualizerSettings['decay']> = [
+    { value: 20, label: 'Slow' },
+    { value: 40, label: 'Normal' },
+    { value: 80, label: 'Fast' },
+  ]
+
+  const peakHolds: Choices<boolean> = [
+    { value: true, label: 'On' },
+    { value: false, label: 'Off' },
+  ]
+
+  const visualizer = $derived(settings.current.visualizer)
+
+  /** Where the last change was; the message about saving is shown there. */
+  let changedVisualizer = $state(false)
+
+  function change(next: Partial<VisualizerSettings>) {
+    changedVisualizer = true
+    changeVisualizer(next)
+  }
+
+  function chooseAccent(next: FixedAccent | 'cover') {
+    changedVisualizer = false
+    setAccent(next)
+  }
 
   onMount(() => void refreshEq())
 
@@ -57,6 +98,7 @@
 
   async function choose(next: Theme) {
     themeError = ''
+    changedVisualizer = false
     try {
       await setTheme(next)
     } catch (error) {
@@ -64,6 +106,34 @@
     }
   }
 </script>
+
+{#snippet radios<T extends number | boolean>(
+  legend: string,
+  name: string,
+  options: Choices<T>,
+  current: T,
+  choose: (value: T) => void,
+)}
+  <fieldset>
+    <legend>{legend}</legend>
+    {#each options as { value, label } (value)}
+      <label>
+        <input
+          type="radio"
+          {name}
+          value={String(value)}
+          checked={current === value}
+          onchange={() => choose(value)}
+        />
+        {label}
+      </label>
+    {/each}
+  </fieldset>
+{/snippet}
+
+{#snippet notSaved()}
+  <p role="alert">Could not save this. It will be lost when you close Resonance.</p>
+{/snippet}
 
 <h1>Settings</h1>
 
@@ -75,7 +145,7 @@
         type="radio"
         name="theme"
         {value}
-        checked={theme.current === value}
+        checked={settings.current.theme === value}
         onchange={() => choose(value)}
       />
       {label}
@@ -93,8 +163,8 @@
       type="radio"
       name="accent"
       value="cover"
-      checked={theme.accent === 'cover'}
-      onchange={() => setAccent('cover')}
+      checked={settings.current.accent === 'cover'}
+      onchange={() => chooseAccent('cover')}
     />
     From album cover
   </label>
@@ -104,17 +174,30 @@
         type="radio"
         name="accent"
         {value}
-        checked={theme.accent === value}
-        onchange={() => setAccent(value)}
+        checked={settings.current.accent === value}
+        onchange={() => chooseAccent(value)}
       />
-      <span class="swatch" style:background={fixedAccents[value][theme.current]}></span>
+      <span class="swatch" style:background={fixedAccents[value][settings.current.theme]}></span>
       {label}
     </label>
   {/each}
 </fieldset>
 
-{#if theme.unsaved}
-  <p role="alert">Could not save this. It will be lost when you close Resonance.</p>
+{#if settings.unsaved && !changedVisualizer}
+  {@render notSaved()}
+{/if}
+
+<h2>Visualizer</h2>
+{@render radios('Bands', 'bands', bands, visualizer.bands, (value) => change({ bands: value }))}
+{@render radios('Range', 'range', ranges, visualizer.range, (value) => change({ range: value }))}
+{@render radios('Fall speed', 'decay', decays, visualizer.decay, (value) =>
+  change({ decay: value }),
+)}
+{@render radios('Peak hold', 'peak_hold', peakHolds, visualizer.peak_hold, (value) =>
+  change({ peak_hold: value }),
+)}
+{#if settings.unsaved && changedVisualizer}
+  {@render notSaved()}
 {/if}
 
 <h2>Equalizer</h2>

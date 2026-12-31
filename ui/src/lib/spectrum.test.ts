@@ -6,7 +6,7 @@ import {
   bandCentre,
   bandEdge,
   bandText,
-  DB_TICKS,
+  dbTicks,
   edgeToX,
   FLOOR,
   levelToY,
@@ -49,12 +49,24 @@ test('bands are where the frequency axis says', () => {
 })
 
 test('levels go from the top to the bottom', () => {
-  assert.equal(levelToY(-450, 300), 150)
-  assert.equal(levelToY(FLOOR, 300), 300)
-  assert.equal(levelToY(FLOOR - 1, 300), 300)
-  assert.equal(levelToY(3, 300) + 0, 0)
-  assert.equal(DB_TICKS[0], 0)
-  assert.equal(DB_TICKS[DB_TICKS.length - 1] * 10, FLOOR)
+  for (const range of [60, 75, 90]) {
+    assert.equal(levelToY(3, range, 300) + 0, 0)
+    assert.equal(levelToY(0, range, 300) + 0, 0)
+    assert.equal(levelToY(-range * 5, range, 300), 150)
+    assert.equal(levelToY(-range * 10 + 1, range, 300) < 300, true)
+    assert.equal(levelToY(-range * 10, range, 300), 300)
+    assert.equal(levelToY(-range * 10 - 1, range, 300), 300)
+    assert.equal(levelToY(FLOOR, range, 300), 300)
+  }
+  assert.equal(levelToY(-300, 60, 300), 150)
+  assert.equal(levelToY(-300, 75, 300), 120)
+  assert.equal(levelToY(-300, 90, 300), 100)
+})
+
+test('grid lines every 15 dB, down to the end of the range', () => {
+  assert.deepEqual(dbTicks(60), [0, -15, -30, -45, -60])
+  assert.deepEqual(dbTicks(75), [0, -15, -30, -45, -60, -75])
+  assert.deepEqual(dbTicks(90), [0, -15, -30, -45, -60, -75, -90])
 })
 
 test('the band under the pointer, at both ends too', () => {
