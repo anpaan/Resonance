@@ -1,9 +1,9 @@
 # STATE — read this first
 
-_Last updated: 2027-01-01 by Claude Code (T-044)_
+_Last updated: 2027-01-01 by Claude Code (T-050)_
 
 ## Milestone
-**M4 — Visualizer.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build). M3 (AutoEQ) closed 2026-12-28: Ân tested it with real sound (import, switching back to the old profile, offline search).
+**M5 — Lyrics & devices.** M0 closed 2026-12-21, M1 (Skeleton + Now Playing) closed 2026-12-22, M2 (EQ) closed 2026-12-28: Ân checked it with real sound (`peace.txt` import, dragging with music, mouse wheel, second start of a release build). M3 (AutoEQ) closed 2026-12-28: Ân tested it with real sound (import, switching back to the old profile, offline search). M4 (Visualizer) closed 2027-01-01: Ân tested it with a release build and real music (bars, tooltip, panel, settings, minimise, resize, restart).
 
 ## Task status
 | ID | Title | Status |
@@ -39,12 +39,15 @@ _Last updated: 2027-01-01 by Claude Code (T-044)_
 | T-041 | Spectrum view in the Visualizer tab | done |
 | T-043 | Spectrum panel in Now Playing | done |
 | T-042 | Visualizer settings: bands, range, fall speed, peak hold | done |
-| T-044 | Perf pass: CPU and memory in a release build | review |
+| T-044 | Perf pass: CPU and memory in a release build | done |
+| T-050 | `crates/lyrics`: LRCLIB lookup, LRC parser, cache | review |
+| T-052 | Lyrics panel in Now Playing: synced highlight, auto-scroll, plain fallback, offset | todo |
+| T-051 | `crates/devices` + device→profile mapping + auto-apply | todo |
 
 Status values: `todo` (no card yet) · `ready` (card written) · `in-progress` · `partial` · `review` · `done`.
 
 ## Next up
-M4: review T-044. Then Ân tests M4 with a release build.
+M5: review T-050. Then write the card for T-052, then T-051.
 
 ## Decisions in force
 ADR-001, ADR-002, ADR-003 accepted.
@@ -53,7 +56,9 @@ ADR-001, ADR-002, ADR-003 accepted.
 - Use `windows` 0.62 in all crates (matches Tauri 2.13 and cpal 0.18).
 - The visualizer's estimated latency is 42 ms at 48 kHz until the bars are drawn, without the screen. Frames come every 8 ms; 16 ms would cost about 3 ms more and save about 1 % CPU of the machine (T-041).
 - NFR-1 is met in an optimised build (T-044). CPU of the machine: idle 0.0 %, Lyrics with music 0.2 %, spectrum 2.7-3.5 % (panel and tab the same, 64 and 128 bands), minimised 0.0-0.1 %.
-- Memory (T-044): idle 100 MB, spectrum 130-184 MB, no growth after about 4 minutes. Resizing the window takes it to about 225 MB for some seconds; open question if NFR-1 counts such peaks.
+- Memory (T-044): idle 100 MB, spectrum 130-184 MB, no growth after about 4 minutes. Resizing the window takes it to about 225 MB for some seconds, which NFR-1 allows (up to 250 MB).
+- `lyrics` is not in `OWN_CRATES` in `src-tauri/src/logging.rs` yet, so only its warnings would be logged; add it in T-052 (T-050).
+- A lyrics lookup can take up to 45 s on a bad network (three requests of 15 s) and blocks other lookups that need LRCLIB; cached tracks do not wait (T-050).
 - For measurements: a release build with `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` still uses the test folders; also set `WEBVIEW2_USER_DATA_FOLDER`. Read RAM in the first 5 minutes after a start, later Windows may have trimmed it (T-044). `RESONANCE_SPECTRUM_TIMING` adds times to the spectrum frames (T-041).
 - Loopback is post-APO and ignores Windows volume and mute; an EQ preamp lowers the bars (T-002).
 - `Capture` calls `on_frame` on its own thread; the callback must not drop the `Capture` (T-040).

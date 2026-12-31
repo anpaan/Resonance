@@ -4,6 +4,7 @@ members = [
     "crates/audio-capture",
     "crates/autoeq",
     "crates/eq",
+    "crates/lyrics",
     "crates/media",
     "crates/settings",
     "src-tauri",

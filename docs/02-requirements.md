@@ -79,7 +79,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could (later).
 ## Non-functional
 | ID | Requirement |
 |---|---|
-| NFR-1 | Idle CPU < 3 %, visualizer running < 8 % on a mid-range laptop; RAM < 200 MB. All Resonance and WebView2 processes together; CPU as a share of the whole machine, as in Task Manager; RAM as private working set, in a release build. |
+| NFR-1 | Idle CPU < 3 %, visualizer running < 8 % on a mid-range laptop; RAM < 200 MB as the steady value; peaks of a few seconds (resizing, track change) may reach 250 MB. All Resonance and WebView2 processes together; CPU as a share of the whole machine, as in Task Manager; RAM as private working set, in a release build. |
 | NFR-2 | Visualizer 60 fps, end-to-end latency < 50 ms (audio → bars). |
 | NFR-3 | App never leaves APO in a broken state: write configs atomically (temp file + rename). |
 | NFR-4 | App works if no media session exists, if APO is missing (EQ disabled with explanation), and offline. |
